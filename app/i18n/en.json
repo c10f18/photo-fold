@@ -23,7 +23,7 @@
   "btn_add_row": "+",
   "btn_del_row": "-",
   "label_import_range": "Import Range",
-  "btn_calendar_import": "Import from Calendar",
+  "btn_calendar_import": "Import",
   "tooltip_calendar_import": "Select a date range to import from calendar.",
   "confirm_import_title": "Confirm",
   "confirm_import_msg": "Importing will overwrite folder names for matching date ranges.\nProceed?",
