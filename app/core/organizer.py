@@ -44,6 +44,19 @@ def _parse_entry_dates(entry: FolderEntry) -> tuple[datetime.date | None, dateti
     return start, end
 
 
+def _format_event_folder_name(entry: FolderEntry, start: datetime.date, end: datetime.date, config: AppConfig) -> str:
+    # 이벤트 폴더명: 날짜범위(최하위레벨 포맷) + sep_block + folder_name
+    fmt_map = {1: config.date_fmt_l1, 2: config.date_fmt_l2, 3: config.date_fmt_l3}
+    deepest_fmt = fmt_map.get(config.folder_level, config.date_fmt_l1)
+    start_str = format_date_component(start, deepest_fmt)
+    if start == end:
+        date_prefix = start_str
+    else:
+        end_str = format_date_component(end, deepest_fmt)
+        date_prefix = f"{start_str}{config.sep_range}{end_str}"
+    return f"{date_prefix}{config.sep_block}{entry.folder_name}"
+
+
 def build_target_path(shoot_date: datetime.date | None, config: AppConfig) -> Path:
     target_root = Path(config.target_dir)
     if shoot_date is None:
@@ -57,7 +70,7 @@ def build_target_path(shoot_date: datetime.date | None, config: AppConfig) -> Pa
         if start <= shoot_date <= end:
             # 이벤트 폴더는 최하위 날짜 레벨 대체
             parent = _build_date_parent(shoot_date, config)
-            return parent / entry.folder_name
+            return parent / _format_event_folder_name(entry, start, end, config)
 
     # 날짜 폴더 구성
     return _build_date_folder(shoot_date, config)

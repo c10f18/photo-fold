@@ -83,24 +83,26 @@ class Step1Screen(tk.Frame):
 
         # 좌우 분할 PanedWindow
         paned = tk.PanedWindow(self, orient=tk.HORIZONTAL, sashwidth=4)
-        paned.grid(row=2, column=0, sticky="nsew", padx=4, pady=4)
+        paned.grid(row=2, column=0, sticky="nsew", padx=20, pady=4)
 
-        # 좌측 스크롤 가능 프레임
-        left_canvas = tk.Canvas(paned, borderwidth=0)
-        left_scroll = ttk.Scrollbar(paned, orient="vertical", command=left_canvas.yview)
+        # 좌측 컨테이너 (스크롤 가능)
+        left_container = tk.Frame(paned)
+        left_container.rowconfigure(0, weight=1)
+        left_container.columnconfigure(0, weight=1)
+        paned.add(left_container, minsize=420)
+
+        left_canvas = tk.Canvas(left_container, borderwidth=0)
+        left_scroll = ttk.Scrollbar(left_container, orient="vertical", command=left_canvas.yview)
         self._left_frame = tk.Frame(left_canvas)
+
         self._left_frame.bind("<Configure>", lambda e: left_canvas.configure(scrollregion=left_canvas.bbox("all")))
-        left_canvas.create_window((0, 0), window=self._left_frame, anchor="nw")
+        win_id = left_canvas.create_window((0, 0), window=self._left_frame, anchor="nw")
         left_canvas.configure(yscrollcommand=left_scroll.set)
+        left_canvas.bind("<Configure>", lambda e: left_canvas.itemconfig(win_id, width=e.width))
         left_canvas.bind("<MouseWheel>", lambda e: left_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
 
-        left_container = tk.Frame(paned)
-        left_container.columnconfigure(0, weight=1)
-        left_container.rowconfigure(0, weight=1)
-        left_canvas.grid(row=0, column=0, sticky="nsew", in_=left_container)
-        left_scroll.grid(row=0, column=1, sticky="ns", in_=left_container)
-
-        paned.add(left_container, minsize=400)
+        left_canvas.grid(row=0, column=0, sticky="nsew")
+        left_scroll.grid(row=0, column=1, sticky="ns")
 
         self._build_path_section()
         self._build_separator_section()
@@ -111,7 +113,7 @@ class Step1Screen(tk.Frame):
 
         # 우측 미리보기
         right_frame = tk.Frame(paned)
-        paned.add(right_frame, minsize=200)
+        paned.add(right_frame, minsize=100)
         self._build_preview_panel(right_frame)
 
     def _build_top_bar(self) -> None:
@@ -228,7 +230,7 @@ class Step1Screen(tk.Frame):
         # 상단 버튼 바
         btn_bar = tk.Frame(table_outer)
         btn_bar.grid(row=0, column=0, sticky="ew")
-        btn_bar.columnconfigure(4, weight=1)
+        btn_bar.columnconfigure(4, weight=1)  # 캘린더 버튼 이후 공간
 
         self._import_start_var = tk.StringVar()
         self._import_end_var = tk.StringVar()
@@ -250,18 +252,10 @@ class Step1Screen(tk.Frame):
         self._import_start_var.trace_add("write", lambda *_: self._validate_import_btn())
         self._import_end_var.trace_add("write", lambda *_: self._validate_import_btn())
 
-        self._cal_btn = ttk.Button(btn_bar, command=self._on_import_calendar)
+        self._cal_btn = ttk.Button(btn_bar, command=self._on_import_calendar, state="disabled")
         self._cal_btn.grid(row=0, column=4, sticky="w", padx=4)
         self._labels["btn_calendar_import"] = self._cal_btn
         _Tooltip(self._cal_btn, lambda: t("tooltip_calendar_import"))
-
-        add_btn = ttk.Button(btn_bar, width=3, command=self._add_row)
-        add_btn.grid(row=0, column=5, padx=2)
-        self._labels["btn_add_row"] = add_btn
-
-        del_btn = ttk.Button(btn_bar, width=3, command=self._del_row)
-        del_btn.grid(row=0, column=6, padx=(0, 2))
-        self._labels["btn_del_row"] = del_btn
 
         # Treeview
         cols = ("start", "tilde", "end", "folder")
@@ -276,9 +270,22 @@ class Step1Screen(tk.Frame):
 
         self._tree.bind("<Double-1>", self._on_tree_double_click)
 
-        # 중복 경고 라벨
-        self._dup_warn_lbl = tk.Label(table_outer, foreground="red")
-        self._dup_warn_lbl.grid(row=2, column=0, sticky="w")
+        # 하단 버튼 바 (+/- 우측 정렬)
+        bottom_bar = tk.Frame(table_outer)
+        bottom_bar.grid(row=2, column=0, sticky="ew")
+        bottom_bar.columnconfigure(0, weight=1)
+
+        # 중복 경고 라벨 (좌측)
+        self._dup_warn_lbl = tk.Label(bottom_bar, foreground="red")
+        self._dup_warn_lbl.grid(row=0, column=0, sticky="w")
+
+        add_btn = ttk.Button(bottom_bar, width=3, command=self._add_row)
+        add_btn.grid(row=0, column=1, padx=(0, 2), pady=2)
+        self._labels["btn_add_row"] = add_btn
+
+        del_btn = ttk.Button(bottom_bar, width=3, command=self._del_row)
+        del_btn.grid(row=0, column=2, padx=(0, 2), pady=2)
+        self._labels["btn_del_row"] = del_btn
 
         self._load_entries_to_tree()
 

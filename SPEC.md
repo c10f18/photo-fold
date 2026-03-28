@@ -455,6 +455,22 @@ photofold/
           └── 260110/                  ← 날짜 폴더
   ```
 
+### 이벤트 폴더명 포맷 규칙 (중요)
+
+이벤트 폴더명은 **날짜 범위 + 블록 구분자 + 텍스트** 형식으로 조합됨. `FolderEntry.folder_name` 자체는 텍스트(SUMMARY) 값만 저장하며, 실제 폴더 생성 시 날짜 prefix를 붙여야 함.
+
+- **날짜 포맷**: 폴더 레벨의 **최하위 레벨** 날짜 형식을 사용
+  - 레벨1 → `date_fmt_l1` 포맷
+  - 레벨2 → `date_fmt_l2` 포맷
+  - 레벨3 → `date_fmt_l3` 포맷
+- **단일 날짜** (start == end): `{start_fmt}{sep_block}{folder_name}`
+- **날짜 범위** (start != end): `{start_fmt}{sep_range}{end_fmt}{sep_block}{folder_name}`
+- 예) `sep_block="_"`, `sep_range="-"`, `date_fmt_l2="yymmdd"`:
+  - 범위: `260101-260104_일본여행`
+  - 단일: `260110_기념일`
+
+> ⚠️ 주의: `build_target_path`에서 `entry.folder_name`을 그대로 쓰면 날짜 prefix가 누락됨. 반드시 포맷 조합 함수를 통해 최종 폴더명 생성해야 함.
+
 ### 캘린더(ICS) 파싱 로직
 
 1. ICS 파싱 → 이벤트 목록 추출 (SUMMARY, DTSTART, DTEND)

@@ -23,7 +23,7 @@
   "btn_add_row": "+",
   "btn_del_row": "-",
   "label_import_range": "가져올 기간",
-  "btn_calendar_import": "캘린더 정보 가져오기",
+  "btn_calendar_import": "캘린더 import",
   "tooltip_calendar_import": "캘린더에서 가져올 데이터의 기간을 선택하세요.",
   "confirm_import_title": "확인",
   "confirm_import_msg": "가져올 경우 현재 목록에 기간이 동일한 항목은 폴더명이 덮어쓰기 됩니다.\n가져오시겠습니까?",
