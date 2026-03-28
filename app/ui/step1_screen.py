@@ -268,7 +268,8 @@ class Step1Screen(tk.Frame):
         cols = ("start", "tilde", "end", "folder")
         self._tree = ttk.Treeview(table_outer, columns=cols, show="headings", height=6)
         self._tree.grid(row=1, column=0, sticky="ew")
-        self._tree.tag_configure("single", foreground="#999999")
+        self._tree.tag_configure("single", foreground="black")
+        self._tree.tag_configure("range", foreground="#003399")
         self._tree.tag_configure("dup", background="#ffcccc")
 
         vsb = ttk.Scrollbar(table_outer, orient="vertical", command=self._tree.yview)
@@ -291,10 +292,6 @@ class Step1Screen(tk.Frame):
         keep_cb = ttk.Checkbutton(bottom_bar, variable=self._keep_empty_var, command=self._on_keep_empty_change)
         keep_cb.grid(row=0, column=0, sticky="w", padx=(0, 4), pady=2)
         self._labels["keep_empty_folders"] = keep_cb
-
-        # 중복 경고 라벨 (중간)
-        self._dup_warn_lbl = tk.Label(bottom_bar, foreground="red")
-        self._dup_warn_lbl.grid(row=0, column=1, sticky="w")
 
         add_btn = ttk.Button(bottom_bar, width=3, command=self._add_row)
         add_btn.grid(row=0, column=2, padx=(0, 2), pady=2)
@@ -594,7 +591,7 @@ class Step1Screen(tk.Frame):
             self._insert_row(entry.start_date, entry.end_date, entry.folder_name)
 
     def _insert_row(self, start: str, end: str, folder: str) -> None:
-        tag = "single" if (not end or start == end) else ""
+        tag = "single" if (not end or start == end) else "range"
         self._tree.insert("", "end", values=(start, "~", end, folder), tags=(tag,))
         self._check_dup_dates()
         self._sync_entries_from_tree()
@@ -645,10 +642,29 @@ class Step1Screen(tk.Frame):
 
         if col_name in ("start", "end"):
             entry.bind("<KeyPress>", self._filter_date_key)
+        elif col_name == "folder":
+            entry.bind("<KeyPress>", self._filter_forbidden_key)
+            entry.bind("<<Paste>>", lambda e: self._on_folder_paste(entry))
 
         entry.bind("<Return>", lambda e: self._commit_edit(entry, row_id, col_name, cur_val))
         entry.bind("<Escape>", lambda e: self._cancel_edit(entry))
         entry.bind("<FocusOut>", lambda e: self._commit_edit(entry, row_id, col_name, cur_val))
+
+    def _on_folder_paste(self, entry: ttk.Entry) -> str:
+        # 붙여넣기 시 금지 문자 제거 후 삽입
+        try:
+            clipboard = entry.clipboard_get()
+            cleaned = "".join(c for c in clipboard if c not in _FORBIDDEN)
+            try:
+                start = entry.index("sel.first")
+                end = entry.index("sel.last")
+                entry.delete(start, end)
+            except tk.TclError:
+                pass
+            entry.insert(entry.index("insert"), cleaned)
+        except tk.TclError:
+            pass
+        return "break"
 
     def _filter_date_key(self, event: tk.Event) -> str | None:  # type: ignore[type-arg]
         # 날짜 셀 허용 문자: 숫자, -, /, ~
@@ -678,7 +694,7 @@ class Step1Screen(tk.Frame):
         if not end or start == end:
             self._tree.item(row_id, tags=("single",))
         else:
-            self._tree.item(row_id, tags=())
+            self._tree.item(row_id, tags=("range",))
 
         self._check_dup_dates()
         self._sync_entries_from_tree()
@@ -720,10 +736,9 @@ class Step1Screen(tk.Frame):
             elif is_single:
                 self._tree.item(rid, tags=("single",))
             else:
-                self._tree.item(rid, tags=())
+                self._tree.item(rid, tags=("range",))
 
         has_dup = len(dup_ids) > 0
-        self._dup_warn_lbl.config(text=t("error_dup_dates") if has_dup else "")
         return has_dup
 
     def _sync_entries_from_tree(self) -> None:

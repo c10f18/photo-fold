@@ -18,6 +18,14 @@ def _to_date(val: datetime.date | datetime.datetime) -> datetime.date:
     return val
 
 
+_FORBIDDEN = frozenset('\\/:*?"<>|')
+
+
+def _strip_forbidden(name: str) -> str:
+    # 폴더명 사용 불가 문자 제거
+    return "".join(c for c in name if c not in _FORBIDDEN)
+
+
 def _apply_sep_text(name: str, sep_text: str) -> str:
     # 폴더명 내 공백을 sep_text로 치환
     if sep_text == "":
@@ -53,7 +61,7 @@ def parse_ics(
         if end < start:
             end = start
         summary = str(component.get("SUMMARY", ""))
-        folder_name = _apply_sep_text(summary, sep_text)
+        folder_name = _strip_forbidden(_apply_sep_text(summary, sep_text))
 
         # 기간 필터 적용 (경계 inclusive)
         if filter_start and end < filter_start:
