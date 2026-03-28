@@ -85,19 +85,20 @@ def _merge_contained(
     events: list[tuple[datetime.date, datetime.date, str]],
     sep_block: str,
 ) -> list[tuple[datetime.date, datetime.date, str]]:
-    # 포함 관계 이벤트 병합
+    # 포함 관계 이벤트 병합 (범위 넓은 순 정렬로 컨테이너 이벤트 먼저 처리)
+    sorted_events = sorted(events, key=lambda e: (-(e[1] - e[0]).days, e[0]))
     absorbed: set[int] = set()
     result: list[tuple[datetime.date, datetime.date, str]] = []
-    n = len(events)
+    n = len(sorted_events)
     for i in range(n):
         if i in absorbed:
             continue
-        a_start, a_end, a_name = events[i]
+        a_start, a_end, a_name = sorted_events[i]
         combined_name = a_name
         for j in range(n):
             if i == j or j in absorbed:
                 continue
-            b_start, b_end, b_name = events[j]
+            b_start, b_end, b_name = sorted_events[j]
             # A가 B를 완전히 포함하는지 확인
             if a_start <= b_start and b_end <= a_end:
                 combined_name = combined_name + sep_block + b_name

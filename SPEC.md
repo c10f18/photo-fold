@@ -498,8 +498,8 @@ photofold/
 ### 이벤트 폴더 그루핑 로직 (폴더 목록 설정 기반)
 
 1. 폴더 목록에서 설정된 기간 + 폴더명 로드
-2. 각 폴더의 날짜 범위 셋 생성 (시작일 ~ 종료일-1일)
-3. 사진 파일 촬영일이 날짜 범위 셋에 포함되면 해당 이벤트 폴더로 분류
+2. 각 사진 파일의 촬영일이 어떤 이벤트의 `시작일 <= 촬영일 <= 종료일` 범위에 포함되면 해당 이벤트 폴더로 분류
+3. **이벤트 범위 내 모든 날짜의 사진이 이벤트 폴더로 이동** — 범위 내 개별 날짜 폴더가 별도 생성되지 않음
 4. 여러 이벤트 폴더 날짜가 겹치는 경우 목록 상단 항목 우선 (실행 전 검증으로 중복 방지)
 5. 어떤 이벤트 폴더에도 해당 없는 날짜는 폴더 레벨 설정 기준으로 날짜 단독 폴더 생성
 
@@ -549,11 +549,13 @@ photofold/
   - 레벨1 → `date_fmt_l1` 포맷
   - 레벨2 → `date_fmt_l2` 포맷
   - 레벨3 → `date_fmt_l3` 포맷
-- **단일 날짜** (start == end): `{start_fmt}{sep_block}{folder_name}`
-- **날짜 범위** (start != end): `{start_fmt}{sep_range}{end_fmt}{sep_block}{folder_name}`
-- 예) `sep_block="_"`, `sep_range="-"`, `date_fmt_l2="yymmdd"`:
-  - 범위: `260101-260104_일본여행`
-  - 단일: `260110_기념일`
+- **단일 날짜** (start == end, folder_name 있음): `{start_fmt}{sep_block}{folder_name}`
+- **날짜 범위** (start != end, folder_name 있음): `{start_fmt}{sep_range}{end_fmt}{sep_block}{folder_name}`
+- **folder_name이 비어있는 경우**: sep_block 없이 날짜 부분만 사용 (`{start_fmt}` 또는 `{start_fmt}{sep_range}{end_fmt}`)
+- 예) `sep_block="_"`, `sep_range="-"`, `date_fmt_l1="yymmdd"`:
+  - 범위 + 이름: `260101-260104_일본여행`
+  - 단일 + 이름: `260110_기념일`
+  - 단일 + 이름 없음: `260110` (날짜 단독 폴더와 동일 경로로 처리됨)
 
 > ⚠️ 주의: `build_target_path`에서 `entry.folder_name`을 그대로 쓰면 날짜 prefix가 누락됨. 반드시 포맷 조합 함수를 통해 최종 폴더명 생성해야 함.
 

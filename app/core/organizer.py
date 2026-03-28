@@ -36,11 +36,13 @@ def make_unique_path(target_dir: Path, filename: str) -> Path:
 def _parse_entry_dates(entry: FolderEntry) -> tuple[datetime.date | None, datetime.date | None]:
     from app.core.date_utils import normalize_date as nd
     s = nd(entry.start_date)
-    e = nd(entry.end_date) if entry.end_date else s
     if s is None:
         return None, None
+    e = nd(entry.end_date) if entry.end_date else s
+    if e is None:
+        return None, None
     start = datetime.date.fromisoformat(s)
-    end = datetime.date.fromisoformat(e) if e else start
+    end = datetime.date.fromisoformat(e)
     return start, end
 
 
@@ -59,7 +61,9 @@ def _format_event_folder_name(entry: FolderEntry, start: datetime.date, end: dat
     else:
         end_str = format_date_component(end, deepest_fmt)
         date_prefix = f"{start_str}{config.sep_range}{end_str}"
-    return f"{date_prefix}{config.sep_block}{entry.folder_name}"
+    if entry.folder_name:
+        return f"{date_prefix}{config.sep_block}{entry.folder_name}"
+    return date_prefix
 
 
 def build_target_path(shoot_date: datetime.date | None, config: AppConfig) -> Path:

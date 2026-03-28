@@ -943,6 +943,7 @@ class Step1Screen(tk.Frame):
 
     def _on_run_click(self) -> None:
         # config 최종 동기화
+        self._sync_entries_from_tree()
         self._config.source_dir = self._source_var.get().strip()
         self._config.target_dir = self._target_var.get().strip()
         self._config.delete_source = self._delete_var.get()
