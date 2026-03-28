@@ -143,14 +143,19 @@ class Step1Screen(tk.Frame):
         cb.config(text=t("warning_delete_check"))
 
         desc = tk.Label(frame, foreground="red")
-        desc.grid(row=1, column=0, sticky="w", padx=20)
+        desc.grid(row=0, column=1, sticky="w", padx=(0, 8))
         self._labels["warning_delete_desc"] = desc
         desc.config(text=t("warning_delete_desc"))
 
         self._overwrite_var = tk.BooleanVar(value=self._config.overwrite_duplicates)
         overwrite_cb = ttk.Checkbutton(frame, variable=self._overwrite_var, command=self._on_overwrite_change)
-        overwrite_cb.grid(row=2, column=0, sticky="w", padx=4, pady=(2, 4))
+        overwrite_cb.grid(row=1, column=0, sticky="w", padx=4, pady=(0, 4))
         self._labels["overwrite_duplicates"] = overwrite_cb
+
+        overwrite_desc = tk.Label(frame, foreground="red")
+        overwrite_desc.grid(row=1, column=1, sticky="w", padx=(0, 8))
+        self._labels["overwrite_duplicates_desc"] = overwrite_desc
+        overwrite_desc.config(text=t("overwrite_duplicates_desc"))
 
     def _build_path_section(self) -> None:
         f = self._left_frame
@@ -369,12 +374,12 @@ class Step1Screen(tk.Frame):
         btn_frame.grid(row=8, column=0, columnspan=2, sticky="ew", padx=8, pady=8)
         btn_frame.columnconfigure(0, weight=1)
 
-        self._run_btn = ttk.Button(btn_frame, command=self._on_run_click)
-        self._run_btn.grid(row=0, column=0)
-        self._labels["btn_run"] = self._run_btn
+        self._run_err_lbl = tk.Label(btn_frame, foreground="red", anchor="e")
+        self._run_err_lbl.grid(row=0, column=0, sticky="e", padx=(0, 8))
 
-        self._run_err_lbl = tk.Label(btn_frame, foreground="red")
-        self._run_err_lbl.grid(row=0, column=1, padx=8)
+        self._run_btn = ttk.Button(btn_frame, command=self._on_run_click)
+        self._run_btn.grid(row=0, column=1, sticky="e")
+        self._labels["btn_run"] = self._run_btn
 
     def _build_preview_panel(self, parent: tk.Widget) -> None:
         parent.rowconfigure(1, weight=1)
@@ -400,6 +405,7 @@ class Step1Screen(tk.Frame):
             "warning_delete_check": "warning_delete_check",
             "warning_delete_desc": "warning_delete_desc",
             "overwrite_duplicates": "overwrite_duplicates",
+            "overwrite_duplicates_desc": "overwrite_duplicates_desc",
             "label_source": "label_source",
             "label_target": "label_target",
             "btn_browse_label_source": "btn_browse",

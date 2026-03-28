@@ -3,6 +3,7 @@
   "warning_delete_check": "Delete source files after organizing",
   "warning_delete_desc": "(Source files will be permanently deleted. Irreversible)",
   "overwrite_duplicates": "Overwrite if same filename exists in target folder",
+  "overwrite_duplicates_desc": "(If unchecked, duplicates are renamed as sample_1, sample_2, ...)",
   "label_source": "Source Folder",
   "label_target": "Target Folder",
   "btn_browse": "Browse",
