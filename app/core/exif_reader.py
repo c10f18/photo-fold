@@ -40,7 +40,7 @@ def _parse_from_filename(name: str) -> datetime.date | None:
 
 
 def get_shoot_date(file_path: Path) -> datetime.date | None:
-    # EXIF 우선, 실패 시 파일명 파싱
+    # 1순위: EXIF (DateTimeOriginal → DateTimeDigitized → DateTime)
     try:
         with Image.open(file_path) as img:
             exif_data = img._getexif()  # type: ignore[attr-defined]
@@ -53,4 +53,14 @@ def get_shoot_date(file_path: Path) -> datetime.date | None:
                             return d
     except Exception:
         pass
-    return _parse_from_filename(file_path.name)
+
+    # 2순위: 파일명 날짜 패턴
+    d = _parse_from_filename(file_path.name)
+    if d:
+        return d
+
+    # 3순위: 파일 생성일 (Windows: st_ctime)
+    try:
+        return datetime.datetime.fromtimestamp(file_path.stat().st_ctime).date()
+    except Exception:
+        return None

@@ -448,7 +448,10 @@ photofold/
 2. `DateTimeDigitized` (EXIF 0x9004)
 3. `DateTime` (EXIF 0x0132)
 4. 위 셋 모두 없으면 파일명에서 날짜 패턴 파싱 시도 (`YYYYMMDD`, `YYYY-MM-DD` 등)
-5. 모두 실패 시 `unknown` 폴더로 분류
+5. 파일명 파싱도 실패 시 **파일 생성일** (`st_ctime`) 기준으로 분류
+6. `st_ctime` 조회 실패 시에만 `unknown` 폴더로 분류
+
+> Windows에서 `st_ctime`은 파일 생성 날짜(만든 날짜)임.
 
 지원 확장자: `.jpg`, `.jpeg`, `.png`, `.heic`, `.heif`, `.tif`, `.tiff`, `.raw`, `.cr2`, `.nef`, `.arw`, `.dng`, `.raf`, `.orf`, `.rw2`
 
