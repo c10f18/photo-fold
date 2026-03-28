@@ -89,7 +89,7 @@ class Step1Screen(tk.Frame):
         left_container = tk.Frame(paned)
         left_container.rowconfigure(0, weight=1)
         left_container.columnconfigure(0, weight=1)
-        paned.add(left_container, minsize=420)
+        paned.add(left_container, minsize=546)
 
         left_canvas = tk.Canvas(left_container, borderwidth=0)
         left_scroll = ttk.Scrollbar(left_container, orient="vertical", command=left_canvas.yview)
@@ -213,6 +213,8 @@ class Step1Screen(tk.Frame):
 
             forbidden_lbl = tk.Label(sep_frame, foreground="gray", font=("", 8))
             forbidden_lbl.grid(row=r, column=3, padx=4)
+            if r < len(configs) - 1:
+                forbidden_lbl.grid_remove()  # 마지막 줄에만 표시
             self._sep_forbidden_labels.append(forbidden_lbl)
 
             combo.bind("<<ComboboxSelected>>", lambda e, cv=custom_entry, sv=str_var: self._on_sep_combo_change(cv, sv))
@@ -249,8 +251,11 @@ class Step1Screen(tk.Frame):
         self._import_end_entry.grid(row=0, column=3)
         self._import_end_entry.delete(0, "end")
 
-        self._import_start_var.trace_add("write", lambda *_: self._validate_import_btn())
-        self._import_end_var.trace_add("write", lambda *_: self._validate_import_btn())
+        # DateEntry FocusOut 시 자동 채움 방지를 위해 StringVar trace 대신 명시적 선택 이벤트 사용
+        self._import_start_set = False
+        self._import_end_set = False
+        self._import_start_entry.bind("<<DateEntrySelected>>", lambda _: self._on_date_selected("start"))
+        self._import_end_entry.bind("<<DateEntrySelected>>", lambda _: self._on_date_selected("end"))
 
         self._cal_btn = ttk.Button(btn_bar, command=self._on_import_calendar, state="disabled")
         self._cal_btn.grid(row=0, column=4, sticky="w", padx=4)
@@ -419,9 +424,8 @@ class Step1Screen(tk.Frame):
                 combo["values"] = vals
 
         # 금지 문자 라벨
-        if hasattr(self, "_sep_forbidden_labels"):
-            for lbl in self._sep_forbidden_labels:
-                lbl.config(text=t("label_forbidden_chars"))
+        if hasattr(self, "_sep_forbidden_labels") and self._sep_forbidden_labels:
+            self._sep_forbidden_labels[-1].config(text=t("label_forbidden_chars"))
 
         # Treeview 컬럼 헤더
         if hasattr(self, "_tree"):
@@ -689,10 +693,20 @@ class Step1Screen(tk.Frame):
 
     # ─── 캘린더 가져오기 ─────────────────────────────────────────
 
+    def _on_date_selected(self, which: str) -> None:
+        # <<DateEntrySelected>> 이벤트 — 사용자가 명시적으로 날짜 선택한 경우만 처리
+        if which == "start":
+            self._import_start_set = True
+        else:
+            self._import_end_set = True
+        self._validate_import_btn()
+
     def _validate_import_btn(self) -> None:
         s = self._import_start_var.get().strip()
         e = self._import_end_var.get().strip()
-        state = "normal" if (s and e and normalize_date(s) and normalize_date(e)) else "disabled"
+        start_ok = self._import_start_set and bool(normalize_date(s))
+        end_ok = self._import_end_set and bool(normalize_date(e))
+        state = "normal" if (start_ok and end_ok) else "disabled"
         self._cal_btn.config(state=state)
 
     def _on_import_calendar(self) -> None:
@@ -700,7 +714,8 @@ class Step1Screen(tk.Frame):
         if not path:
             return
 
-        if not messagebox.askyesno(t("confirm_import_title"), t("confirm_import_msg")):
+        # 기존 목록이 있을 때만 덮어쓰기 확인
+        if self._tree.get_children() and not messagebox.askyesno(t("confirm_import_title"), t("confirm_import_msg")):
             return
 
         s_str = normalize_date(self._import_start_var.get())
@@ -772,14 +787,11 @@ class Step1Screen(tk.Frame):
             datetime.date(2026, 1, 15),
             datetime.date(2026, 3, 10),
         ]
-        # entries에서 날짜 포함
         for e in entries:
             ns = normalize_date(e.start_date)
             if ns:
                 sample_dates.append(datetime.date.fromisoformat(ns))
 
-        # 폴더 경로 수집
-        paths: set[str] = set()
         temp_config = AppConfig(
             source_dir="src",
             target_dir="타겟",
@@ -792,18 +804,28 @@ class Step1Screen(tk.Frame):
             sep_text=self._config.sep_text,
             folder_entries=entries,
         )
+
+        # dict 기반 트리 구조 구축 (부모 폴더 중복 방지)
+        tree: dict = {}
         for d in sample_dates:
             p = build_target_path(d, temp_config)
-            rel = str(p).replace("\\", "/")
-            paths.add(rel)
+            parts = str(p).replace("\\", "/").replace("타겟/", "").split("/")
+            node = tree
+            for part in parts:
+                if part:
+                    if part not in node:
+                        node[part] = {}
+                    node = node[part]
 
         lines = ["타겟/"]
-        for path in sorted(paths):
-            parts = path.replace("타겟/", "").split("/")
-            for depth, part in enumerate(parts):
-                if part:
-                    indent = "  " * (depth + 1)
-                    lines.append(f"{indent}├── {part}/")
+
+        def render(node: dict, depth: int) -> None:
+            for name in sorted(node):
+                indent = "  " * depth
+                lines.append(f"{indent}├── {name}/")
+                render(node[name], depth + 1)
+
+        render(tree, 1)
         return lines
 
     # ─── 실행 ────────────────────────────────────────────────────
