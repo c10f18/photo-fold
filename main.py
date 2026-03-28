@@ -13,8 +13,8 @@ class AppController:
     def __init__(self) -> None:
         self.root = tk.Tk()
         self.root.title("PhotoFold")
-        self.root.geometry("1000x740")
-        self.root.minsize(1000, 740)
+        self.root.geometry("1020x760")
+        self.root.minsize(1020, 760)
         self.root.rowconfigure(0, weight=1)
         self.root.columnconfigure(0, weight=1)
 
