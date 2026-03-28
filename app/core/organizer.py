@@ -44,6 +44,11 @@ def _parse_entry_dates(entry: FolderEntry) -> tuple[datetime.date | None, dateti
     return start, end
 
 
+def _has_day_format(fmt: str) -> bool:
+    # 날짜 형식에 일(d) 컴포넌트 포함 여부 확인
+    return "d" in fmt
+
+
 def _format_event_folder_name(entry: FolderEntry, start: datetime.date, end: datetime.date, config: AppConfig) -> str:
     # 이벤트 폴더명: 날짜범위(최하위레벨 포맷) + sep_block + folder_name
     fmt_map = {1: config.date_fmt_l1, 2: config.date_fmt_l2, 3: config.date_fmt_l3}
@@ -62,15 +67,18 @@ def build_target_path(shoot_date: datetime.date | None, config: AppConfig) -> Pa
     if shoot_date is None:
         return target_root / "unknown"
 
-    # 이벤트 폴더 탐색 (목록 순서 우선)
-    for entry in config.folder_entries:
-        start, end = _parse_entry_dates(entry)
-        if start is None or end is None:
-            continue
-        if start <= shoot_date <= end:
-            # 이벤트 폴더는 최하위 날짜 레벨 대체
-            parent = _build_date_parent(shoot_date, config)
-            return parent / _format_event_folder_name(entry, start, end, config)
+    # 최하위 레벨 날짜 형식에 일(day) 컴포넌트가 있을 때만 이벤트 폴더 적용
+    fmt_map = {1: config.date_fmt_l1, 2: config.date_fmt_l2, 3: config.date_fmt_l3}
+    deepest_fmt = fmt_map.get(config.folder_level, config.date_fmt_l1)
+    if _has_day_format(deepest_fmt):
+        for entry in config.folder_entries:
+            start, end = _parse_entry_dates(entry)
+            if start is None or end is None:
+                continue
+            if start <= shoot_date <= end:
+                # 이벤트 폴더는 최하위 날짜 레벨 대체
+                parent = _build_date_parent(shoot_date, config)
+                return parent / _format_event_folder_name(entry, start, end, config)
 
     # 날짜 폴더 구성
     return _build_date_folder(shoot_date, config)
@@ -167,6 +175,23 @@ def run_organize(
             logger.error(err_msg)
             log_cb(err_msg, True)
             error += 1
+
+    # 빈 폴더 삭제 (keep_empty_folders=False 일 때)
+    if not config.keep_empty_folders:
+        target_root = Path(config.target_dir)
+        for dirpath, dirnames, filenames in os.walk(str(target_root), topdown=False):
+            folder = Path(dirpath)
+            if folder == target_root:
+                continue
+            photo_files = [f for f in filenames if Path(f).suffix.lower() in SUPPORTED_EXTS]
+            if not photo_files and not list(folder.iterdir()):
+                try:
+                    folder.rmdir()
+                    msg = f"[{datetime.datetime.now().strftime('%H:%M:%S')}] 빈 폴더 삭제: {folder}"
+                    logger.info(msg)
+                    log_cb(msg, False)
+                except Exception as exc:
+                    logger.warning(f"빈 폴더 삭제 실패: {folder} - {exc}")
 
     elapsed = time.time() - start_time
     file_handler.close()

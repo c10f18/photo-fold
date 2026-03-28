@@ -63,6 +63,8 @@ class Step1Screen(tk.Frame):
         self._config = config
         self._on_run = on_run
         self._edit_entry: ttk.Entry | None = None
+        self._sort_col: str | None = None
+        self._sort_dir: int = 0  # 0=없음, 1=오름차순, -1=내림차순
 
         # 위젯 참조 저장용 딕셔너리 (i18n 갱신용)
         self._labels: dict[str, tk.Widget] = {}
@@ -275,21 +277,31 @@ class Step1Screen(tk.Frame):
 
         self._tree.bind("<Double-1>", self._on_tree_double_click)
 
-        # 하단 버튼 바 (+/- 우측 정렬)
+        # 컬럼 헤더 클릭 → 정렬
+        for col in ("start", "end", "folder"):
+            self._tree.heading(col, command=lambda c=col: self._on_heading_click(c))
+
+        # 하단 버튼 바
         bottom_bar = tk.Frame(table_outer)
         bottom_bar.grid(row=2, column=0, sticky="ew")
-        bottom_bar.columnconfigure(0, weight=1)
+        bottom_bar.columnconfigure(1, weight=1)  # dup_warn_lbl 영역
 
-        # 중복 경고 라벨 (좌측)
+        # 사진 없는 폴더 유지 체크박스 (좌측)
+        self._keep_empty_var = tk.BooleanVar(value=self._config.keep_empty_folders)
+        keep_cb = ttk.Checkbutton(bottom_bar, variable=self._keep_empty_var, command=self._on_keep_empty_change)
+        keep_cb.grid(row=0, column=0, sticky="w", padx=(0, 4), pady=2)
+        self._labels["keep_empty_folders"] = keep_cb
+
+        # 중복 경고 라벨 (중간)
         self._dup_warn_lbl = tk.Label(bottom_bar, foreground="red")
-        self._dup_warn_lbl.grid(row=0, column=0, sticky="w")
+        self._dup_warn_lbl.grid(row=0, column=1, sticky="w")
 
         add_btn = ttk.Button(bottom_bar, width=3, command=self._add_row)
-        add_btn.grid(row=0, column=1, padx=(0, 2), pady=2)
+        add_btn.grid(row=0, column=2, padx=(0, 2), pady=2)
         self._labels["btn_add_row"] = add_btn
 
         del_btn = ttk.Button(bottom_bar, width=3, command=self._del_row)
-        del_btn.grid(row=0, column=2, padx=(0, 2), pady=2)
+        del_btn.grid(row=0, column=3, padx=(0, 2), pady=2)
         self._labels["btn_del_row"] = del_btn
 
         self._load_entries_to_tree()
@@ -395,6 +407,7 @@ class Step1Screen(tk.Frame):
             "btn_add_row": "btn_add_row",
             "btn_del_row": "btn_del_row",
             "dup_option_label": "dup_option_label",
+            "keep_empty_folders": "keep_empty_folders",
             "label_folder_level": "label_folder_level",
             "label_date_fmt_l1": "label_date_fmt_l1",
             "label_date_fmt_l2": "label_date_fmt_l2",
@@ -427,12 +440,10 @@ class Step1Screen(tk.Frame):
         if hasattr(self, "_sep_forbidden_labels") and self._sep_forbidden_labels:
             self._sep_forbidden_labels[-1].config(text=t("label_forbidden_chars"))
 
-        # Treeview 컬럼 헤더
+        # Treeview 컬럼 헤더 (정렬 인디케이터 포함)
         if hasattr(self, "_tree"):
-            self._tree.heading("start", text=t("col_start"))
+            self._apply_sort()
             self._tree.heading("tilde", text=t("col_tilde"))
-            self._tree.heading("end", text=t("col_end"))
-            self._tree.heading("folder", text=t("col_folder"))
             self._tree.column("start", width=100)
             self._tree.column("tilde", width=20, anchor="center")
             self._tree.column("end", width=100)
@@ -541,6 +552,40 @@ class Step1Screen(tk.Frame):
 
     def _on_dup_change(self) -> None:
         self._config.group_duplicates = self._dup_var.get()
+
+    def _on_keep_empty_change(self) -> None:
+        self._config.keep_empty_folders = self._keep_empty_var.get()
+
+    # ─── 컬럼 정렬 ──────────────────────────────────────────────
+
+    def _on_heading_click(self, col: str) -> None:
+        # 같은 컬럼: 오름차순 → 내림차순 → 해제 순환
+        if self._sort_col == col:
+            if self._sort_dir == 1:
+                self._sort_dir = -1
+            elif self._sort_dir == -1:
+                self._sort_dir = 0
+                self._sort_col = None
+            else:
+                self._sort_dir = 1
+        else:
+            self._sort_col = col
+            self._sort_dir = 1
+        self._apply_sort()
+
+    def _apply_sort(self) -> None:
+        # 헤더 텍스트 + 정렬 인디케이터 갱신
+        indicators = {1: " ↑", -1: " ↓", 0: ""}
+        for col, key in (("start", "col_start"), ("end", "col_end"), ("folder", "col_folder")):
+            suffix = indicators[self._sort_dir] if col == self._sort_col else ""
+            self._tree.heading(col, text=t(key) + suffix, command=lambda c=col: self._on_heading_click(c))
+        # 정렬 해제 상태면 순서 변경 없음
+        if self._sort_dir == 0 or self._sort_col is None:
+            return
+        rows = [(self._tree.set(rid, self._sort_col), rid) for rid in self._tree.get_children()]
+        rows.sort(key=lambda x: x[0], reverse=(self._sort_dir == -1))
+        for i, (_, rid) in enumerate(rows):
+            self._tree.move(rid, "", i)
 
     # ─── 폴더 목록 테이블 ────────────────────────────────────────
 

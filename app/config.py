@@ -21,5 +21,6 @@ class AppConfig:
     date_fmt_l2: str = ""
     date_fmt_l3: str = ""
     group_duplicates: bool = True
+    keep_empty_folders: bool = False
     language: str = "ko"
     folder_entries: list[FolderEntry] = field(default_factory=list)

@@ -54,5 +54,6 @@
   "log_moved": "이동",
   "log_copied": "복사",
   "log_error": "오류",
-  "invalid_date_restore": "유효하지 않은 날짜. 이전 값으로 복원됨."
+  "invalid_date_restore": "유효하지 않은 날짜. 이전 값으로 복원됨.",
+  "keep_empty_folders": "사진 없는 폴더 유지"
 }

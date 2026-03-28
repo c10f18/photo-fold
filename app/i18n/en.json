@@ -54,5 +54,6 @@
   "log_moved": "Moved",
   "log_copied": "Copied",
   "log_error": "Error",
-  "invalid_date_restore": "Invalid date. Restored to previous value."
+  "invalid_date_restore": "Invalid date. Restored to previous value.",
+  "keep_empty_folders": "Keep empty folders"
 }
