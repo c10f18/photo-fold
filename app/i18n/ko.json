@@ -2,6 +2,7 @@
   "warning_delete_title": "⚠️ 원본 파일 삭제 옵션",
   "warning_delete_check": "정리 완료 후 소스 폴더의 원본 파일 삭제",
   "warning_delete_desc": "(체크 시 소스 파일이 영구 삭제됩니다. 복구 불가)",
+  "overwrite_duplicates": "타겟 폴더에 동일 파일명 존재 시 덮어쓰기",
   "label_source": "소스 폴더",
   "label_target": "타겟 폴더",
   "btn_browse": "폴더 찾아보기",

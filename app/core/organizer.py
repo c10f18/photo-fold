@@ -156,7 +156,7 @@ def run_organize(
 
             target_dir = build_target_path(shoot_date, config)
             target_dir.mkdir(parents=True, exist_ok=True)
-            dest = make_unique_path(target_dir, file_path.name)
+            dest = target_dir / file_path.name if config.overwrite_duplicates else make_unique_path(target_dir, file_path.name)
 
             if config.delete_source:
                 shutil.move(str(file_path), str(dest))

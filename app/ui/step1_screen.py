@@ -147,6 +147,11 @@ class Step1Screen(tk.Frame):
         self._labels["warning_delete_desc"] = desc
         desc.config(text=t("warning_delete_desc"))
 
+        self._overwrite_var = tk.BooleanVar(value=self._config.overwrite_duplicates)
+        overwrite_cb = ttk.Checkbutton(frame, variable=self._overwrite_var, command=self._on_overwrite_change)
+        overwrite_cb.grid(row=2, column=0, sticky="w", padx=4, pady=(2, 4))
+        self._labels["overwrite_duplicates"] = overwrite_cb
+
     def _build_path_section(self) -> None:
         f = self._left_frame
         row = 0
@@ -394,6 +399,7 @@ class Step1Screen(tk.Frame):
             "warning_delete_title": "warning_delete_title",
             "warning_delete_check": "warning_delete_check",
             "warning_delete_desc": "warning_delete_desc",
+            "overwrite_duplicates": "overwrite_duplicates",
             "label_source": "label_source",
             "label_target": "label_target",
             "btn_browse_label_source": "btn_browse",
@@ -549,6 +555,9 @@ class Step1Screen(tk.Frame):
 
     def _on_dup_change(self) -> None:
         self._config.group_duplicates = self._dup_var.get()
+
+    def _on_overwrite_change(self) -> None:
+        self._config.overwrite_duplicates = self._overwrite_var.get()
 
     def _on_keep_empty_change(self) -> None:
         self._config.keep_empty_folders = self._keep_empty_var.get()

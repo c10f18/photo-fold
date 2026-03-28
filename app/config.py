@@ -13,6 +13,7 @@ class AppConfig:
     source_dir: str = ""
     target_dir: str = ""
     delete_source: bool = False
+    overwrite_duplicates: bool = True
     sep_block: str = "_"
     sep_range: str = "-"
     sep_text: str = "_"

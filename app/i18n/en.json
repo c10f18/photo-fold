@@ -2,6 +2,7 @@
   "warning_delete_title": "⚠️ Delete Source Option",
   "warning_delete_check": "Delete source files after organizing",
   "warning_delete_desc": "(Source files will be permanently deleted. Irreversible)",
+  "overwrite_duplicates": "Overwrite if same filename exists in target folder",
   "label_source": "Source Folder",
   "label_target": "Target Folder",
   "btn_browse": "Browse",
