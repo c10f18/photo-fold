@@ -8,6 +8,7 @@ SUPPORTED_EXTS: frozenset[str] = frozenset({
     ".jpg", ".jpeg", ".png", ".heic", ".heif",
     ".tif", ".tiff", ".raw", ".cr2", ".nef",
     ".arw", ".dng", ".raf", ".orf", ".rw2",
+    ".mp4", ".mov", ".avi", ".mkv", ".m4v",
 })
 
 # EXIF 날짜 태그 우선순위: DateTimeOriginal, DateTimeDigitized, DateTime

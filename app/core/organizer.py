@@ -131,11 +131,12 @@ def run_organize(
     logger.setLevel(logging.DEBUG)
     logger.addHandler(file_handler)
 
-    # 소스 폴더 재귀 스캔 (지원 확장자만)
+    # 소스 폴더 재귀 스캔 (선택된 확장자만)
     source_root = Path(config.source_dir)
+    selected_exts = frozenset(config.selected_exts)
     files: list[Path] = [
         p for p in source_root.rglob("*")
-        if p.is_file() and p.suffix.lower() in SUPPORTED_EXTS
+        if p.is_file() and p.suffix.lower() in selected_exts
     ]
 
     total = len(files)
@@ -183,7 +184,7 @@ def run_organize(
             folder = Path(dirpath)
             if folder == target_root:
                 continue
-            photo_files = [f for f in filenames if Path(f).suffix.lower() in SUPPORTED_EXTS]
+            photo_files = [f for f in filenames if Path(f).suffix.lower() in selected_exts]
             if not photo_files and not list(folder.iterdir()):
                 try:
                     folder.rmdir()

@@ -27,9 +27,22 @@ _FMT_L2_L2_OPTS = ["mm", "m", "mmdd", "mm-dd", "dd", "d"]
 _FMT_L2_L3_OPTS = ["mm", "m"]
 _FMT_L3_L3_OPTS = ["dd", "d"]
 
+# 지원 확장자 전체 목록 (앞 4개가 기본 선택)
+_ALL_EXTS = [
+    ".jpg", ".jpeg", ".png", ".mp4",
+    ".heic", ".heif", ".tif", ".tiff", ".raw", ".cr2", ".nef",
+    ".arw", ".dng", ".raf", ".orf", ".rw2",
+    ".mov", ".avi", ".mkv", ".m4v",
+]
+_DEFAULT_EXTS = {".jpg", ".jpeg", ".png", ".mp4"}
+
 # 미리보기용 샘플 날짜
-_SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 3, 10)]
-_SAMPLE_ENTRIES = [FolderEntry("2026-01-01", "2026-01-04", "일본여행")]
+_SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 3, 10), datetime.date(2026, 2, 5), datetime.date(2026, 2, 20), datetime.date(2026, 4, 8)]
+_SAMPLE_ENTRIES = [
+    FolderEntry("2026-01-01", "2026-01-04", "Sample_Folder_Name"),
+    FolderEntry("2026-02-01", "2026-02-28", "Sample_Folder_Name"),
+    FolderEntry("2026-04-01", "2026-04-30", "Sample_Folder_Name"),
+]
 
 
 class _Tooltip:
@@ -77,15 +90,16 @@ class Step1Screen(tk.Frame):
     # ─── UI 빌드 ───────────────────────────────────────────────
 
     def _build_ui(self) -> None:
-        self.rowconfigure(2, weight=1)
+        self.rowconfigure(3, weight=1)
         self.columnconfigure(0, weight=1)
 
         self._build_top_bar()
         self._build_delete_warning()
+        self._build_ext_section()
 
         # 좌우 분할 PanedWindow
         paned = tk.PanedWindow(self, orient=tk.HORIZONTAL, sashwidth=4)
-        paned.grid(row=2, column=0, sticky="nsew", padx=20, pady=4)
+        paned.grid(row=3, column=0, sticky="nsew", padx=20, pady=4)
 
         # 좌측 컨테이너 (스크롤 가능)
         left_container = tk.Frame(paned)
@@ -159,6 +173,22 @@ class Step1Screen(tk.Frame):
         overwrite_desc.grid(row=1, column=1, sticky="w", padx=(0, 8))
         self._labels["overwrite_duplicates_desc"] = overwrite_desc
         overwrite_desc.config(text=t("overwrite_duplicates_desc"))
+
+    def _build_ext_section(self) -> None:
+        frame = tk.LabelFrame(self)
+        frame.grid(row=2, column=0, sticky="ew", padx=8, pady=(0, 4))
+        self._labels["label_ext_filter"] = frame
+        frame.config(text=t("label_ext_filter"))
+
+        inner = tk.Frame(frame)
+        inner.pack(fill="x", padx=4, pady=2)
+
+        self._ext_vars: dict[str, tk.BooleanVar] = {}
+        for ext in _ALL_EXTS:
+            var = tk.BooleanVar(value=ext in _DEFAULT_EXTS)
+            self._ext_vars[ext] = var
+            cb = ttk.Checkbutton(inner, text=ext, variable=var, command=self._on_ext_change)
+            cb.pack(side="left", padx=2)
 
     def _build_path_section(self) -> None:
         f = self._left_frame
@@ -420,6 +450,7 @@ class Step1Screen(tk.Frame):
             "btn_del_row": "btn_del_row",
             "dup_option_label": "dup_option_label",
             "keep_empty_folders": "keep_empty_folders",
+            "label_ext_filter": "label_ext_filter",
             "label_folder_level": "label_folder_level",
             "label_date_fmt_l1": "label_date_fmt_l1",
             "label_date_fmt_l2": "label_date_fmt_l2",
@@ -570,6 +601,9 @@ class Step1Screen(tk.Frame):
 
     def _on_keep_empty_change(self) -> None:
         self._config.keep_empty_folders = self._keep_empty_var.get()
+
+    def _on_ext_change(self) -> None:
+        self._config.selected_exts = [ext for ext, var in self._ext_vars.items() if var.get()]
 
     # ─── 컬럼 정렬 ──────────────────────────────────────────────
 
@@ -860,11 +894,7 @@ class Step1Screen(tk.Frame):
 
     def _build_preview_lines(self, entries: list[FolderEntry]) -> list[str]:
         # 샘플 날짜 + 이벤트 기반 폴더 구조 생성
-        sample_dates = [
-            datetime.date(2026, 1, 1),
-            datetime.date(2026, 1, 15),
-            datetime.date(2026, 3, 10),
-        ]
+        sample_dates = list(_SAMPLE_DATES)
         for e in entries:
             ns = normalize_date(e.start_date)
             if ns:

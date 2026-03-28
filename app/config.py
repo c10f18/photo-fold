@@ -23,5 +23,6 @@ class AppConfig:
     date_fmt_l3: str = ""
     group_duplicates: bool = True
     keep_empty_folders: bool = False
+    selected_exts: list[str] = field(default_factory=lambda: [".jpg", ".jpeg", ".png", ".mp4"])
     language: str = "ko"
     folder_entries: list[FolderEntry] = field(default_factory=list)

@@ -57,5 +57,6 @@
   "log_copied": "Copied",
   "log_error": "Error",
   "invalid_date_restore": "Invalid date. Restored to previous value.",
-  "keep_empty_folders": "Keep empty folders"
+  "keep_empty_folders": "Keep empty folders",
+  "label_ext_filter": "File Types"
 }
