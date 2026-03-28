@@ -15,6 +15,7 @@ class AppController:
         self.root.title("PhotoFold")
         self.root.geometry("1020x770")
         self.root.minsize(1020, 770)
+        self._set_icon()
         self.root.rowconfigure(0, weight=1)
         self.root.columnconfigure(0, weight=1)
 
@@ -25,6 +26,20 @@ class AppController:
         self._config = AppConfig()
         self._current: tk.Frame | None = None
         self.show_step1()
+
+    def _set_icon(self) -> None:
+        # assets/icon.ico 또는 assets/icon.png 존재 시 창 아이콘 설정
+        base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+        ico = base / "assets" / "icon.ico"
+        png = base / "assets" / "icon.png"
+        try:
+            if ico.exists():
+                self.root.iconbitmap(str(ico))
+            elif png.exists():
+                img = tk.PhotoImage(file=str(png))
+                self.root.iconphoto(True, img)
+        except Exception:
+            pass
 
     def _clear_screen(self) -> None:
         if self._current:
