@@ -123,6 +123,9 @@ class Step1Screen(tk.Frame):
         bar.grid(row=0, column=0, sticky="ew", padx=8, pady=(4, 0))
         bar.columnconfigure(0, weight=1)
 
+        title_lbl = tk.Label(bar, text="PhotoFold", font=("TkDefaultFont", 18, "bold"))
+        title_lbl.grid(row=0, column=0, sticky="w")
+
         self._lang_var = tk.StringVar(value=t("lang_ko") if self._config.language == "ko" else t("lang_en"))
         lang_combo = ttk.Combobox(bar, textvariable=self._lang_var, state="readonly", width=10)
         lang_combo["values"] = [t("lang_ko"), t("lang_en")]
