@@ -37,11 +37,14 @@ _ALL_EXTS = [
 _DEFAULT_EXTS = {".jpg", ".jpeg", ".png", ".mp4"}
 
 # 미리보기용 샘플 날짜
-_SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 3, 10), datetime.date(2026, 2, 5), datetime.date(2026, 2, 20), datetime.date(2026, 4, 8)]
+_SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 2, 5), datetime.date(2026, 2, 20), datetime.date(2026, 3, 10), datetime.date(2026, 4, 8)]
 _SAMPLE_ENTRIES = [
     FolderEntry("2026-01-01", "2026-01-04", "Sample_Folder_Name"),
-    FolderEntry("2026-02-01", "2026-02-28", "Sample_Folder_Name"),
-    FolderEntry("2026-04-01", "2026-04-30", "Sample_Folder_Name"),
+    FolderEntry("2026-02-05", "2026-02-05", "Sample_Folder_Name"),
+    FolderEntry("2026-02-20", "2026-02-20", "Sample_Folder_Name"),
+    FolderEntry("2026-03-10", "2026-03-10", "Sample_Folder_Name"),
+    FolderEntry("2026-04-08", "2026-04-08", "Sample_Folder_Name"),
+    FolderEntry("2026-05-01", "2026-05-01", "Sample_Folder_Name"),
 ]
 
 
