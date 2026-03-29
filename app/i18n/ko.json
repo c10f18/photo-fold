@@ -32,6 +32,7 @@
   "btn_yes": "예",
   "btn_no": "아니오",
   "dup_option_label": "이름 중복 같은 촬영일로 처리",
+  "dup_tolerance_days": "일 이내",
   "label_folder_level": "폴더 레벨",
   "label_date_fmt_l1": "1레벨 날짜 형식",
   "label_date_fmt_l2": "2레벨 날짜 형식",

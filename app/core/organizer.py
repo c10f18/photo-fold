@@ -155,7 +155,7 @@ def run_organize(
         try:
             # 촬영일 결정
             if config.group_duplicates:
-                shoot_date = resolve_shoot_date(file_path, all_files, get_shoot_date)
+                shoot_date = resolve_shoot_date(file_path, all_files, get_shoot_date, config.dup_date_tolerance)
             else:
                 shoot_date = get_shoot_date(file_path)
 
