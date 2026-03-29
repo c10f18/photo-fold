@@ -351,10 +351,26 @@ class Step1Screen(tk.Frame):
 
     def _build_dup_option(self) -> None:
         f = self._left_frame
+        row_frame = tk.Frame(f)
+        row_frame.grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+
         self._dup_var = tk.BooleanVar(value=self._config.group_duplicates)
-        cb = ttk.Checkbutton(f, variable=self._dup_var, command=self._on_dup_change)
-        cb.grid(row=6, column=0, columnspan=2, sticky="w", padx=8, pady=4)
+        cb = ttk.Checkbutton(row_frame, variable=self._dup_var, command=self._on_dup_change)
+        cb.pack(side="left")
         self._labels["dup_option_label"] = cb
+
+        # 날짜 허용 범위 입력 (정수만 허용)
+        vcmd = (self.register(lambda v: v.isdigit() and 1 <= int(v) <= 999 if v else True), "%P")
+        self._dup_tolerance_var = tk.StringVar(value=str(self._config.dup_date_tolerance))
+        self._dup_tolerance_entry = ttk.Entry(row_frame, textvariable=self._dup_tolerance_var, width=4, validate="key", validatecommand=vcmd)
+        self._dup_tolerance_entry.pack(side="left", padx=(8, 2))
+        self._dup_tolerance_var.trace_add("write", lambda *_: self._on_tolerance_change())
+
+        self._dup_tolerance_lbl = tk.Label(row_frame)
+        self._dup_tolerance_lbl.pack(side="left")
+        self._labels["dup_tolerance_days"] = self._dup_tolerance_lbl
+
+        self._update_tolerance_state()
 
     def _build_level_section(self) -> None:
         f = self._left_frame
@@ -452,6 +468,7 @@ class Step1Screen(tk.Frame):
             "btn_add_row": "btn_add_row",
             "btn_del_row": "btn_del_row",
             "dup_option_label": "dup_option_label",
+            "dup_tolerance_days": "dup_tolerance_days",
             "keep_empty_folders": "keep_empty_folders",
             "label_ext_filter": "label_ext_filter",
             "label_folder_level": "label_folder_level",
@@ -598,6 +615,18 @@ class Step1Screen(tk.Frame):
 
     def _on_dup_change(self) -> None:
         self._config.group_duplicates = self._dup_var.get()
+        self._update_tolerance_state()
+
+    def _on_tolerance_change(self) -> None:
+        val = self._dup_tolerance_var.get()
+        if val.isdigit() and int(val) >= 1:
+            self._config.dup_date_tolerance = int(val)
+
+    def _update_tolerance_state(self) -> None:
+        # 중복 그루핑 체크박스 상태에 따라 tolerance 입력 활성화 여부 제어
+        state = "normal" if self._dup_var.get() else "disabled"
+        self._dup_tolerance_entry.configure(state=state)
+        self._dup_tolerance_lbl.configure(state=state)
 
     def _on_overwrite_change(self) -> None:
         self._config.overwrite_duplicates = self._overwrite_var.get()

@@ -32,6 +32,7 @@
   "btn_yes": "Yes",
   "btn_no": "No",
   "dup_option_label": "Group duplicates by original filename",
+  "dup_tolerance_days": "days tolerance",
   "label_folder_level": "Folder Level",
   "label_date_fmt_l1": "Level 1 Date Format",
   "label_date_fmt_l2": "Level 2 Date Format",
