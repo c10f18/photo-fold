@@ -1,7 +1,6 @@
 # PhotoFold
 
-<!-- 로고/스크린샷 이미지를 여기에 넣으세요 -->
-<!-- ![PhotoFold](assets/screenshot.png) -->
+![PhotoFold](assets/screenshot_logo.png)
 
 > 대량의 사진·동영상 파일을 **촬영일 기준**으로 날짜별 폴더에 자동 정리하는 Windows 데스크탑 앱
 
@@ -31,7 +30,7 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ---
 
-## 스크린샷
+## 화면 구성
 
 <!-- 스크린샷을 assets/ 폴더에 넣은 뒤 아래 주석을 해제하세요 -->
 <!--
@@ -82,7 +81,7 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 **1 레벨 (yymmdd)**
 ```
 타겟/
-├── 260101-260104_일본여행/
+├── 260101-260104_가족여행/
 │   ├── IMG_0001.jpg
 │   └── IMG_0002.jpg
 ├── 260110/
@@ -96,7 +95,7 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 타겟/
 └── 26/
     └── 01/
-        ├── 01/
+        ├── 01_가족여행/
         └── 10/
 ```
 
@@ -202,17 +201,3 @@ python tests/generate_testdata.py
 
 ---
 
-## 이미지 · 아이콘 추가 방법
-
-| 파일 | 위치 | 용도 |
-|------|------|------|
-| `icon.png` | `assets/icon.png` | 앱 창 아이콘 (32×32 이상 PNG) |
-| `icon.ico` | `assets/icon.ico` | Windows 타이틀바 · 태스크바 아이콘 |
-| 스크린샷 등 | `assets/*.png` | README 이미지 삽입 |
-
-**앱 아이콘 적용**: `assets/icon.png` 또는 `assets/icon.ico`를 넣으면 `main.py`가 자동으로 감지하여 창 아이콘으로 설정합니다.
-
-**README 이미지 삽입**:
-```markdown
-![설명](assets/screenshot_main.png)
-```

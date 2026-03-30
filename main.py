@@ -40,10 +40,12 @@ class AppController:
                 if ico.exists():
                     self.root.iconbitmap(str(ico))
                     return
-            png = assets / "icon.png"
-            if png.exists():
-                img = tk.PhotoImage(file=str(png))
-                self.root.iconphoto(True, img)
+            for png_name in ("icon_512.png", "icon.png"):
+                png = assets / png_name
+                if png.exists():
+                    img = tk.PhotoImage(file=str(png))
+                    self.root.iconphoto(True, img)
+                    return
         except Exception:
             pass
 
