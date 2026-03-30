@@ -6,6 +6,34 @@
 
 ---
 
+## 목차
+
+- [다운로드](#다운로드)
+- [목적](#목적)
+- [주요 기능](#주요-기능)
+- [화면 구성](#화면-구성)
+- [지원 파일 형식](#지원-파일-형식)
+- [사용 방법](#사용-방법)
+- [빌드](#빌드-exe)
+- [프로젝트 구조](#프로젝트-구조)
+- [기술 스택](#기술-스택)
+- [테스트](#테스트)
+- [명세서](#명세서)
+
+---
+
+## 다운로드
+
+<a href="https://github.com/c10f18/photo-fold/releases/latest/download/PhotoFold.exe">
+  <img src="https://img.shields.io/badge/Download-PhotoFold.exe-blue?style=for-the-badge&logo=windows" alt="Download PhotoFold.exe"/>
+</a>
+
+> Windows 10 / 11 (64bit) · 별도 설치 불필요 · 더블 클릭으로 바로 실행
+>
+> 처음 실행 시 Windows Defender 경고가 뜰 수 있습니다. [추가 정보 → 실행] 을 클릭해 실행하세요.
+
+---
+
 ## 목적
 
 수백~수천 장의 사진이 한 폴더에 뒤섞여 있을 때, EXIF 메타데이터에 기록된 촬영일을 읽어 지정한 날짜 폴더 구조로 자동 정리합니다.
@@ -32,8 +60,16 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ## 화면 구성
 
+**설정 화면** — 소스/타겟 폴더, 구분자, 폴더 레벨, 이벤트 폴더 설정 및 미리보기
+
 ![설정 화면](assets/screenshot_main.png)
+
+**진행 화면** — 파일 처리 진행 상황 실시간 표시
+
 ![진행 화면](assets/screenshot_progress.png)
+
+**완료 화면** — 처리 결과 요약 및 로그 확인
+
 ![결과 화면](assets/screenshot_complete.png)
 
 ---
@@ -52,15 +88,6 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 ---
 
 ## 사용 방법
-
-### 설치 및 실행
-
-1. [**Releases**](../../releases/latest) 페이지에서 `PhotoFold.exe` 다운로드
-2. 다운로드한 `PhotoFold.exe`를 원하는 위치에 저장
-3. `PhotoFold.exe` 더블 클릭으로 바로 실행 (별도 설치 불필요)
-
-> Windows 10 / 11 (64bit) 환경에서 동작합니다.
-> 처음 실행 시 Windows Defender 경고가 뜰 수 있습니다. [추가 정보 → 실행] 을 클릭해 실행하세요.
 
 ### 단계별 사용 흐름
 
