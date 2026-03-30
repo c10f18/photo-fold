@@ -134,8 +134,12 @@ photofold/
 │       ├── ko.json             # 한국어
 │       └── en.json             # English
 ├── assets/                     # 아이콘 · 이미지 리소스
-├── tests/                      # pytest 단위 테스트
-│   └── fixtures/               # 테스트용 샘플 파일
+├── tests/                      # pytest 단위 테스트 + 통합 테스트
+│   ├── conftest.py             # 세션 픽스처 (testData 자동 생성)
+│   ├── generate_testdata.py    # 통합 테스트용 더미 파일 100개 생성
+│   ├── test_organizer_integration.py  # organizer 통합 테스트
+│   ├── fixtures/               # 테스트용 샘플 파일
+│   └── testData/               # 자동 생성 (gitignore)
 ├── logs/                       # 실행 로그 (자동 생성)
 ├── SPEC.md                     # 상세 명세서
 └── requirements.txt
@@ -158,8 +162,37 @@ photofold/
 
 ## 테스트
 
+### 전체 실행
+
 ```bash
 pytest tests/
+```
+
+`conftest.py`가 테스트 세션 시작 시 `tests/testData/`에 더미 파일 100개를 자동 생성합니다.
+
+### 통합 테스트
+
+실제 organizer를 실행해 파일이 올바른 폴더로 분류되는지 검증합니다.
+
+```bash
+pytest tests/test_organizer_integration.py -v
+```
+
+| 테스트 | 검증 내용 |
+|--------|----------|
+| `test_full_with_events` | 100개 전체 파일 예상 폴더 일치 |
+| `test_no_group_duplicates` | 중복 그루핑 OFF 시 각자 날짜 폴더 |
+| `test_tolerance_boundary` | tolerance 경계값(7일) 동작 |
+| `test_ctime_fallback` | EXIF/파일명 날짜 없는 파일 → `st_ctime` 폴더 |
+| `test_event_range_coverage` | 이벤트 범위 내/외 분류 |
+| `test_reverse_dup_independent` | 역순 중복 독립 분류 |
+| `test_no_events` | 이벤트 미설정 시 순수 날짜 폴더 |
+| `test_result_counts` | total=100 / success=100 / error=0 |
+
+### 테스트 데이터 수동 재생성
+
+```bash
+python tests/generate_testdata.py
 ```
 
 ---

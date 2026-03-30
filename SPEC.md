@@ -51,11 +51,15 @@ photofold/
 ├── logs/                      # 실행 로그 저장 디렉토리
 ├── tests/
 │   ├── __init__.py
-│   ├── test_date_utils.py     # 날짜 파싱/정규화 테스트
-│   ├── test_exif_reader.py    # EXIF 촬영일 추출 테스트
-│   ├── test_duplicate_handler.py # 중복 파일명 그루핑 테스트
-│   ├── test_calendar_parser.py   # ICS 파싱 및 필터 테스트
-│   └── fixtures/              # 테스트용 샘플 파일 (ICS, 이미지 등)
+│   ├── conftest.py                    # pytest 세션 픽스처 (testData 자동 생성)
+│   ├── generate_testdata.py           # 통합 테스트용 더미 파일 100개 생성 스크립트
+│   ├── test_date_utils.py             # 날짜 파싱/정규화 테스트
+│   ├── test_exif_reader.py            # EXIF 촬영일 추출 테스트
+│   ├── test_duplicate_handler.py      # 중복 파일명 그루핑 테스트
+│   ├── test_calendar_parser.py        # ICS 파싱 및 필터 테스트
+│   ├── test_organizer_integration.py  # organizer 통합 테스트 (100개 파일 기반)
+│   ├── fixtures/                      # 테스트용 샘플 파일 (ICS, 이미지 등)
+│   └── testData/                      # generate_testdata.py 실행 시 자동 생성 (gitignore)
 ├── requirements.txt
 └── build.spec                 # PyInstaller 스펙
 ```
@@ -615,12 +619,19 @@ ICS 파싱 시 같은 날에 이벤트가 2개 이상 존재하는 경우:
 
 ## 테스트 명세
 
-UI 코드(`app/ui/`)는 테스트 대상 제외. `app/core/` 순수 로직만 pytest로 커버.
+UI 코드(`app/ui/`)는 테스트 대상 제외. `app/core/` 순수 로직 단위 테스트 + organizer 통합 테스트를 pytest로 커버.
 
 ### 테스트 실행
 
-```
+```bash
+# 전체 테스트 (testData 자동 생성 후 실행)
 pytest tests/
+
+# 통합 테스트만
+pytest tests/test_organizer_integration.py -v
+
+# 테스트 데이터 수동 재생성
+python tests/generate_testdata.py
 ```
 
 ### test_date_utils.py
@@ -669,6 +680,44 @@ pytest tests/
   - 필터 미설정 시 전체 이벤트 반환 확인
 - 포함 관계 이벤트 병합: A 기간 안에 B가 완전히 포함될 때 단일 행으로 병합 확인
 - `sep_text` 적용: 텍스트 구분자가 폴더명에 반영되는지 확인
+
+### generate_testdata.py
+
+통합 테스트용 더미 파일 100개와 `manifest.json`을 `tests/testData/`에 생성하는 스크립트.
+
+`pytest` 세션 시작 시 `conftest.py`의 픽스처가 자동으로 호출하며, 수동 실행도 가능.
+
+**생성 파일 구성 (총 100개)**:
+
+| 그룹 | 수량 | 내용 |
+|------|------|------|
+| A. 일반 EXIF JPEG | 22 | 다양한 날짜, EXIF DateTimeOriginal 포함 |
+| B. 중복 날짜 근접 ≤7일 | 15 | `group_duplicates=True` 시 원본 날짜 폴더로 통합 |
+| C. 중복 날짜 초과 >7일 | 10 | tolerance 초과로 각자 날짜 폴더 독립 분류 |
+| D. 역순 중복 | 6 | 원본이 사본보다 최신 → 사본 독립 분류 |
+| E. EXIF 없음, 파일명 날짜 | 10 | `20250610_beach.jpg` 형식, 2순위 파일명 파싱 |
+| F. EXIF 없음, 날짜 없음 | 5 | 3순위 `st_ctime` 폴백 검증용 |
+| G. 이벤트 범위 | 10 | 범위 내/외 파일의 이벤트 폴더 분류 검증 |
+| H. 다양한 확장자 | 22 | mp4/mov/cr2/nef/heic/png 등 더미 파일 |
+
+`manifest.json`에는 각 파일의 예상 폴더명(`expected_folder`)과 이벤트 설정이 저장되며, 통합 테스트가 이를 기준으로 검증함.
+
+### test_organizer_integration.py
+
+`tests/testData/` 100개 파일을 소스로 organizer를 실제 실행한 뒤 결과 폴더를 검증하는 통합 테스트.
+
+| 테스트 | 검증 내용 |
+|--------|----------|
+| `test_full_with_events` | 100개 전체 파일이 예상 폴더에 위치 |
+| `test_no_group_duplicates` | `group_duplicates=False` 시 각자 날짜 폴더 |
+| `test_tolerance_boundary` | `tolerance=6` 시 7일 경계값 파일이 독립 분류 |
+| `test_ctime_fallback` | EXIF/파일명 날짜 없는 파일이 `unknown` 아닌 오늘 날짜 폴더 |
+| `test_event_range_coverage` | 이벤트 범위 내 파일 전부 이벤트 폴더, 범위 밖은 날짜 폴더 |
+| `test_reverse_dup_independent` | 원본이 최신인 중복 파일의 사본이 독립 분류 |
+| `test_no_events` | 이벤트 미설정 시 이벤트 폴더 생성 안됨 |
+| `test_various_extensions` | mp4/cr2/heic/png 등 다양한 확장자 파일 처리 확인 |
+| `test_filename_date_extraction` | EXIF 없이 파일명에서 날짜 추출 후 분류 |
+| `test_result_counts` | `total=100`, `success=100`, `error=0` 검증 |
 
 ---
 
