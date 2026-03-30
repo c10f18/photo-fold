@@ -32,11 +32,9 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ## 화면 구성
 
-<!-- 스크린샷을 assets/ 폴더에 넣은 뒤 아래 주석을 해제하세요 -->
-<!--
 ![설정 화면](assets/screenshot_main.png)
 ![진행 화면](assets/screenshot_progress.png)
--->
+![결과 화면](assets/screenshot_complete.png)
 
 ---
 
