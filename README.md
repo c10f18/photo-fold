@@ -1,7 +1,6 @@
 # PhotoFold
 
-<!-- 로고/스크린샷 이미지를 여기에 넣으세요 -->
-<!-- ![PhotoFold](assets/screenshot.png) -->
+![PhotoFold](assets/screenshot_logo.png)
 
 > 대량의 사진·동영상 파일을 **촬영일 기준**으로 날짜별 폴더에 자동 정리하는 Windows 데스크탑 앱
 
@@ -31,13 +30,11 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ---
 
-## 스크린샷
+## 화면 구성
 
-<!-- 스크린샷을 assets/ 폴더에 넣은 뒤 아래 주석을 해제하세요 -->
-<!--
 ![설정 화면](assets/screenshot_main.png)
 ![진행 화면](assets/screenshot_progress.png)
--->
+![결과 화면](assets/screenshot_complete.png)
 
 ---
 
@@ -56,15 +53,14 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ## 사용 방법
 
-### 실행 (개발 환경)
+### 설치 및 실행
 
-```bash
-# 의존성 설치
-pip install -r requirements.txt
+1. [**Releases**](../../releases/latest) 페이지에서 `PhotoFold.exe` 다운로드
+2. 다운로드한 `PhotoFold.exe`를 원하는 위치에 저장
+3. `PhotoFold.exe` 더블 클릭으로 바로 실행 (별도 설치 불필요)
 
-# 앱 실행
-python main.py
-```
+> Windows 10 / 11 (64bit) 환경에서 동작합니다.
+> 처음 실행 시 Windows Defender 경고가 뜰 수 있습니다. [추가 정보 → 실행] 을 클릭해 실행하세요.
 
 ### 단계별 사용 흐름
 
@@ -83,7 +79,7 @@ python main.py
 **1 레벨 (yymmdd)**
 ```
 타겟/
-├── 260101-260104_일본여행/
+├── 260101-260104_가족여행/
 │   ├── IMG_0001.jpg
 │   └── IMG_0002.jpg
 ├── 260110/
@@ -97,7 +93,7 @@ python main.py
 타겟/
 └── 26/
     └── 01/
-        ├── 01/
+        ├── 01_가족여행/
         └── 10/
 ```
 
@@ -203,17 +199,3 @@ python tests/generate_testdata.py
 
 ---
 
-## 이미지 · 아이콘 추가 방법
-
-| 파일 | 위치 | 용도 |
-|------|------|------|
-| `icon.png` | `assets/icon.png` | 앱 창 아이콘 (32×32 이상 PNG) |
-| `icon.ico` | `assets/icon.ico` | Windows 타이틀바 · 태스크바 아이콘 |
-| 스크린샷 등 | `assets/*.png` | README 이미지 삽입 |
-
-**앱 아이콘 적용**: `assets/icon.png` 또는 `assets/icon.ico`를 넣으면 `main.py`가 자동으로 감지하여 창 아이콘으로 설정합니다.
-
-**README 이미지 삽입**:
-```markdown
-![설명](assets/screenshot_main.png)
-```

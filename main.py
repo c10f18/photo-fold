@@ -28,16 +28,24 @@ class AppController:
         self.show_step1()
 
     def _set_icon(self) -> None:
-        # assets/icon.ico 또는 assets/icon.png 존재 시 창 아이콘 설정
-        base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
-        ico = base / "assets" / "icon.ico"
-        png = base / "assets" / "icon.png"
+        # frozen 시 _MEIPASS(번들 압축 해제 경로), 개발 시 소스 루트 기준
+        if getattr(sys, "frozen", False):
+            base = Path(sys._MEIPASS)
+        else:
+            base = Path(__file__).parent
+        assets = base / "assets"
         try:
-            if ico.exists():
-                self.root.iconbitmap(str(ico))
-            elif png.exists():
-                img = tk.PhotoImage(file=str(png))
-                self.root.iconphoto(True, img)
+            for ico_name in ("favicon.ico", "icon.ico"):
+                ico = assets / ico_name
+                if ico.exists():
+                    self.root.iconbitmap(str(ico))
+                    return
+            for png_name in ("icon_512.png", "icon.png"):
+                png = assets / png_name
+                if png.exists():
+                    img = tk.PhotoImage(file=str(png))
+                    self.root.iconphoto(True, img)
+                    return
         except Exception:
             pass
 

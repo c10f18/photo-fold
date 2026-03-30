@@ -8,8 +8,11 @@ _strings: dict[str, str] = {}
 
 
 def _load(lang: str) -> dict[str, str]:
-    # PyInstaller 번들 환경 대비 경로 처리
-    base = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(__file__).parent  # type: ignore[attr-defined]
+    # frozen: _MEIPASS/app/i18n/, 개발: 소스 파일과 같은 디렉토리
+    if hasattr(sys, "_MEIPASS"):
+        base = Path(sys._MEIPASS) / "app" / "i18n"  # type: ignore[attr-defined]
+    else:
+        base = Path(__file__).parent
     path = base / f"{lang}.json"
     with open(path, encoding="utf-8") as f:
         return json.load(f)
