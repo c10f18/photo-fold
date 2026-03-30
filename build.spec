@@ -1,8 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PhotoFold PyInstaller 빌드 스펙
 
-block_cipher = None
-
 from PyInstaller.utils.hooks import collect_submodules
 
 hiddenimports = collect_submodules('tkcalendar') + collect_submodules('babel')
@@ -14,19 +12,18 @@ a = Analysis(
     datas=[
         ('app/i18n/ko.json', 'app/i18n'),
         ('app/i18n/en.json', 'app/i18n'),
+        ('assets/favicon.ico', 'assets'),
+        ('assets/icon.png', 'assets'),
     ],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],
-    win_no_prefer_redirects=False,
-    win_private_assemblies=False,
-    cipher=block_cipher,
     noarchive=False,
 )
 
-pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz,
@@ -48,5 +45,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # icon='icon.ico',  # TODO: 아이콘 파일 추가 시 주석 해제
+    icon='assets/favicon.ico',
 )
