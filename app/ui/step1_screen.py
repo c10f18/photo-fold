@@ -359,10 +359,9 @@ class Step1Screen(tk.Frame):
         cb.pack(side="left")
         self._labels["dup_option_label"] = cb
 
-        # 날짜 허용 범위 입력 (정수만 허용)
-        vcmd = (self.register(lambda v: v.isdigit() and 1 <= int(v) <= 999 if v else True), "%P")
+        # 날짜 허용 범위 입력 (스핀박스, 1~999일)
         self._dup_tolerance_var = tk.StringVar(value=str(self._config.dup_date_tolerance))
-        self._dup_tolerance_entry = ttk.Entry(row_frame, textvariable=self._dup_tolerance_var, width=4, validate="key", validatecommand=vcmd)
+        self._dup_tolerance_entry = ttk.Spinbox(row_frame, from_=1, to=999, textvariable=self._dup_tolerance_var, width=4, command=self._on_tolerance_change)
         self._dup_tolerance_entry.pack(side="left", padx=(8, 2))
         self._dup_tolerance_var.trace_add("write", lambda *_: self._on_tolerance_change())
 
@@ -602,6 +601,11 @@ class Step1Screen(tk.Frame):
             cur_opts_l3 = list(self._fmt_l3_combo["values"])
             if self._fmt_l3_var.get() not in cur_opts_l3:
                 self._fmt_l3_var.set(cur_opts_l3[0] if cur_opts_l3 else "")
+
+        # 포맷 config 동기화 후 미리보기 갱신 (동기화 누락 시 레벨 변경이 반영 안됨)
+        self._config.date_fmt_l1 = self._fmt_l1_var.get()
+        self._config.date_fmt_l2 = self._fmt_l2_var.get()
+        self._config.date_fmt_l3 = self._fmt_l3_var.get()
 
         self._validate()
         self._refresh_preview()

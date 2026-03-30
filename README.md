@@ -56,15 +56,14 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 
 ## 사용 방법
 
-### 실행 (개발 환경)
+### 설치 및 실행
 
-```bash
-# 의존성 설치
-pip install -r requirements.txt
+1. [**Releases**](../../releases/latest) 페이지에서 `PhotoFold.exe` 다운로드
+2. 다운로드한 `PhotoFold.exe`를 원하는 위치에 저장
+3. `PhotoFold.exe` 더블 클릭으로 바로 실행 (별도 설치 불필요)
 
-# 앱 실행
-python main.py
-```
+> Windows 10 / 11 (64bit) 환경에서 동작합니다.
+> 처음 실행 시 Windows Defender 경고가 뜰 수 있습니다. [추가 정보 → 실행] 을 클릭해 실행하세요.
 
 ### 단계별 사용 흐름
 
