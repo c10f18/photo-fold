@@ -33,6 +33,7 @@ photofold/
 ├── app/
 │   ├── __init__.py
 │   ├── config.py              # 설정 모델 (dataclass)
+│   ├── settings_store.py      # 설정 저장/복원 (settings.json 직렬화, 순수 함수)
 │   ├── core/
 │   │   ├── __init__.py
 │   │   ├── exif_reader.py     # EXIF 촬영일 추출
@@ -57,6 +58,7 @@ photofold/
 │   ├── test_exif_reader.py            # EXIF 촬영일 추출 테스트
 │   ├── test_duplicate_handler.py      # 중복 파일명 그루핑 테스트
 │   ├── test_calendar_parser.py        # ICS 파싱 및 필터 테스트
+│   ├── test_settings_store.py         # 설정 저장/복원 테스트
 │   ├── test_organizer_integration.py  # organizer 통합 테스트 (100개 파일 기반)
 │   ├── fixtures/                      # 테스트용 샘플 파일 (ICS, 이미지 등)
 │   └── testData/                      # generate_testdata.py 실행 시 자동 생성 (gitignore)
@@ -476,6 +478,24 @@ photofold/
 
 - **[로그 저장 경로 열기]** : `logs/` 폴더를 Windows 탐색기로 열기 (`os.startfile`)
 - **[닫기]** : 앱 종료
+
+---
+
+## 설정 저장/복원
+
+마지막으로 사용한 설정을 `settings.json`에 저장하고 앱 시작 시 복원함.
+
+- **저장 위치**: logs와 같은 기준 경로. frozen이면 `Path(sys.executable).parent`, 개발 시 프로젝트 루트
+- **저장 시점**: [실행] 클릭 시 + 앱 종료(창 닫기) 시
+- **저장 대상**: `source_dir`, `target_dir`, `overwrite_duplicates`, `sep_block`/`sep_range`/`sep_text`(콤보 선택 키 + 직접입력 값), `folder_level`, `date_fmt_l1`~`l3`, `group_duplicates`, `dup_date_tolerance`, `keep_empty_folders`, `selected_exts`, `language`
+- **저장하지 않음**: `delete_source`(항상 기본 해제로 시작, 안전 목적), `folder_entries`(폴더 목록)
+- **복원 규칙**
+  - 파일이 없거나 JSON이 손상되면 전체 기본값 사용
+  - 알 수 없는 키는 무시하고, 허용되지 않은 값(없는 확장자, 범위 밖 레벨/허용 목록에 없는 날짜 형식/구분자 등)은 해당 항목만 기본값 사용
+  - `folder_level`과 `date_fmt_l1`~`l3`은 서로 의존하므로 하나라도 유효하지 않으면 레벨/형식 묶음 전체를 기본값으로 둠
+  - 직접입력 구분자의 금지 문자는 제거 후 복원
+- 읽기/쓰기 실패는 예외 없이 무시함 (앱 동작에 영향 없음)
+- 직렬화/복원 로직은 `app/settings_store.py`의 순수 함수로 분리하고 `tests/test_settings_store.py`로 검증함
 
 ---
 
