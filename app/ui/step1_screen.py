@@ -10,23 +10,11 @@ from app.core.date_utils import normalize_date, format_date_component
 from app.core.calendar_parser import parse_ics
 from app.core.organizer import build_target_path
 from app.core.ext_groups import EXT_GROUPS, DEFAULT_EXTS, apply_group, is_group_selected
+from app.settings_store import SepState, default_seps, SEP_BLOCK_KEYS, SEP_RANGE_KEYS, SEP_TEXT_KEYS, FMT_L1_OPTS, FMT_L1_L2_OPTS, FMT_L1_L3_OPTS, FMT_L2_L2_OPTS, FMT_L2_L3_OPTS, FMT_L3_L3_OPTS
 
 
 # 금지 문자 셋
 _FORBIDDEN = set('\\/:*?"<>|')
-
-# 구분자 콤보박스 내부 키
-_SEP_BLOCK_KEYS = ["_", "-", ".", " ", "sep_none", "sep_custom"]
-_SEP_RANGE_KEYS = ["-", "_", "~", "to", "sep_custom"]
-_SEP_TEXT_KEYS = ["_", "-", ".", "sep_none", "sep_custom"]
-
-# 날짜 형식 옵션
-_FMT_L1_OPTS = ["yymmdd", "yyyymmdd", "yy-mm-dd", "yyyy-mm-dd", "mm.dd.yy", "yyyymm", "yymm", "yyyy", "yy"]
-_FMT_L1_L2_OPTS = ["yyyy", "yy", "yyyymm", "yymm", "yyyy-mm", "yy-mm"]
-_FMT_L1_L3_OPTS = ["yyyy", "yy"]
-_FMT_L2_L2_OPTS = ["mm", "m", "mmdd", "mm-dd", "dd", "d"]
-_FMT_L2_L3_OPTS = ["mm", "m"]
-_FMT_L3_L3_OPTS = ["dd", "d"]
 
 # 미리보기용 샘플 날짜
 _SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 2, 5), datetime.date(2026, 2, 20), datetime.date(2026, 3, 10), datetime.date(2026, 4, 8)]
@@ -66,10 +54,12 @@ class _Tooltip:
 
 
 class Step1Screen(tk.Frame):
-    def __init__(self, parent: tk.Widget, config: AppConfig, on_run: "Callable[[AppConfig], None]") -> None:
+    def __init__(self, parent: tk.Widget, config: AppConfig, on_run: "Callable[[AppConfig], None]", seps: "dict[str, SepState] | None" = None) -> None:
         super().__init__(parent)
         self._config = config
         self._on_run = on_run
+        # 복원된 구분자 콤보 선택 상태 (없으면 config 값에서 유추)
+        self._init_seps = seps if seps else default_seps(config)
         self._edit_entry: ttk.Entry | None = None
         self._sort_col: str | None = None
         self._sort_dir: int = 0  # 0=없음, 1=오름차순, -1=내림차순
@@ -78,6 +68,7 @@ class Step1Screen(tk.Frame):
         self._labels: dict[str, tk.Widget] = {}
 
         self._build_ui()
+        self._apply_restored_exts()
         self._refresh_texts()
         self._validate()
         self._refresh_preview()
@@ -240,17 +231,18 @@ class Step1Screen(tk.Frame):
         sep_frame.columnconfigure(1, weight=1)
         self._labels["sep_frame"] = sep_frame
 
-        self._sep_block_var = tk.StringVar(value="_")
-        self._sep_range_var = tk.StringVar(value="-")
-        self._sep_text_var = tk.StringVar(value="_")
-        self._sep_block_custom_var = tk.StringVar()
-        self._sep_range_custom_var = tk.StringVar()
-        self._sep_text_custom_var = tk.StringVar()
+        init = self._init_seps
+        self._sep_block_var = tk.StringVar(value=self._sep_display(init["sep_block"].choice))
+        self._sep_range_var = tk.StringVar(value=self._sep_display(init["sep_range"].choice))
+        self._sep_text_var = tk.StringVar(value=self._sep_display(init["sep_text"].choice))
+        self._sep_block_custom_var = tk.StringVar(value=init["sep_block"].custom)
+        self._sep_range_custom_var = tk.StringVar(value=init["sep_range"].custom)
+        self._sep_text_custom_var = tk.StringVar(value=init["sep_text"].custom)
 
         configs = [
-            ("label_sep_block", _SEP_BLOCK_KEYS, self._sep_block_var, self._sep_block_custom_var),
-            ("label_sep_range", _SEP_RANGE_KEYS, self._sep_range_var, self._sep_range_custom_var),
-            ("label_sep_text", _SEP_TEXT_KEYS, self._sep_text_var, self._sep_text_custom_var),
+            ("label_sep_block", SEP_BLOCK_KEYS, self._sep_block_var, self._sep_block_custom_var),
+            ("label_sep_range", SEP_RANGE_KEYS, self._sep_range_var, self._sep_range_custom_var),
+            ("label_sep_text", SEP_TEXT_KEYS, self._sep_text_var, self._sep_text_custom_var),
         ]
 
         self._sep_combos: list[ttk.Combobox] = []
@@ -268,7 +260,8 @@ class Step1Screen(tk.Frame):
 
             custom_entry = ttk.Entry(sep_frame, textvariable=custom_var, width=8)
             custom_entry.grid(row=r, column=2, padx=2)
-            custom_entry.grid_remove()
+            if str_var.get() not in (t("sep_custom"), "sep_custom"):
+                custom_entry.grid_remove()
             self._sep_custom_entries.append(custom_entry)
             # 금지 문자 차단
             custom_entry.bind("<KeyPress>", self._filter_forbidden_key)
@@ -512,9 +505,9 @@ class Step1Screen(tk.Frame):
 
         # 구분자 콤보박스 옵션 갱신
         if hasattr(self, "_sep_combos"):
-            block_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in _SEP_BLOCK_KEYS]
-            range_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in _SEP_RANGE_KEYS]
-            text_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in _SEP_TEXT_KEYS]
+            block_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in SEP_BLOCK_KEYS]
+            range_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in SEP_RANGE_KEYS]
+            text_vals = [k if k not in ("sep_none", "sep_custom") else t(k) for k in SEP_TEXT_KEYS]
             for combo, vals in zip(self._sep_combos, [block_vals, range_vals, text_vals]):
                 combo["values"] = vals
 
@@ -588,22 +581,22 @@ class Step1Screen(tk.Frame):
 
         # 레벨에 따라 콤보박스 옵션 변경
         if level == 1:
-            self._fmt_l1_combo["values"] = _FMT_L1_OPTS
+            self._fmt_l1_combo["values"] = FMT_L1_OPTS
             self._fmt_l2_combo.grid_remove()
             self._fmt_l2_lbl.grid_remove()
             self._fmt_l3_combo.grid_remove()
             self._fmt_l3_lbl.grid_remove()
         elif level == 2:
-            self._fmt_l1_combo["values"] = _FMT_L1_L2_OPTS
-            self._fmt_l2_combo["values"] = _FMT_L2_L2_OPTS
+            self._fmt_l1_combo["values"] = FMT_L1_L2_OPTS
+            self._fmt_l2_combo["values"] = FMT_L2_L2_OPTS
             self._fmt_l2_combo.grid()
             self._fmt_l2_lbl.grid()
             self._fmt_l3_combo.grid_remove()
             self._fmt_l3_lbl.grid_remove()
         else:
-            self._fmt_l1_combo["values"] = _FMT_L1_L3_OPTS
-            self._fmt_l2_combo["values"] = _FMT_L2_L3_OPTS
-            self._fmt_l3_combo["values"] = _FMT_L3_L3_OPTS
+            self._fmt_l1_combo["values"] = FMT_L1_L3_OPTS
+            self._fmt_l2_combo["values"] = FMT_L2_L3_OPTS
+            self._fmt_l3_combo["values"] = FMT_L3_L3_OPTS
             self._fmt_l2_combo.grid()
             self._fmt_l2_lbl.grid()
             self._fmt_l3_combo.grid()
@@ -1014,8 +1007,33 @@ class Step1Screen(tk.Frame):
 
     # ─── 실행 ────────────────────────────────────────────────────
 
-    def _on_run_click(self) -> None:
-        # config 최종 동기화
+    def _sep_display(self, choice: str) -> str:
+        # 구분자 선택 키 → 콤보박스 표시값 (없음/직접입력은 현재 언어 문자열)
+        return t(choice) if choice in ("sep_none", "sep_custom") else choice
+
+    def _apply_restored_exts(self) -> None:
+        # 복원된 확장자 선택을 체크박스 변수에만 반영 (확장자 위젯 구성은 건드리지 않음)
+        for ext, var in self._ext_vars.items():
+            var.set(ext in self._config.selected_exts)
+        self._sync_ext_group_vars()
+
+    def get_sep_states(self) -> dict[str, SepState]:
+        # 구분자 콤보 선택 상태 + 직접입력 값 (설정 저장용)
+        def to_state(var: tk.StringVar, custom_var: tk.StringVar) -> SepState:
+            v = var.get()
+            if v in (t("sep_none"), "sep_none"):
+                return SepState("sep_none")
+            if v in (t("sep_custom"), "sep_custom"):
+                return SepState("sep_custom", custom_var.get())
+            return SepState(v)
+        return {
+            "sep_block": to_state(self._sep_block_var, self._sep_block_custom_var),
+            "sep_range": to_state(self._sep_range_var, self._sep_range_custom_var),
+            "sep_text": to_state(self._sep_text_var, self._sep_text_custom_var),
+        }
+
+    def sync_config(self) -> None:
+        # 위젯 상태 → config 최종 동기화
         self._sync_entries_from_tree()
         self._config.source_dir = self._source_var.get().strip()
         self._config.target_dir = self._target_var.get().strip()
@@ -1025,6 +1043,9 @@ class Step1Screen(tk.Frame):
         self._config.date_fmt_l3 = self._fmt_l3_var.get()
         self._config.folder_level = self._level_var.get()
         self._update_config_seps()
+
+    def _on_run_click(self) -> None:
+        self.sync_config()
 
         if self._config.delete_source:
             if not messagebox.askyesno(t("confirm_delete_title"), t("confirm_delete_msg")):

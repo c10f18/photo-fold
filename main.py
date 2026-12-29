@@ -2,6 +2,7 @@ import sys
 import tkinter as tk
 from pathlib import Path
 from app.config import AppConfig
+from app.settings_store import SETTINGS_FILENAME, SepState, load_settings, save_settings
 from app.core.organizer import OrganizerResult
 from app.ui.step1_screen import Step1Screen
 from app.ui.progress_screen import ProgressScreen
@@ -23,7 +24,13 @@ class AppController:
         base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
         (base / "logs").mkdir(exist_ok=True)
 
+        # 마지막 설정 복원 (settings.json은 logs와 같은 기준 경로)
+        self._settings_path = base / SETTINGS_FILENAME
         self._config = AppConfig()
+        self._seps: dict[str, SepState] = load_settings(self._settings_path, self._config)
+        i18n.set_language(self._config.language)
+        self._step1: Step1Screen | None = None
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._current: tk.Frame | None = None
         self.show_step1()
 
@@ -49,6 +56,20 @@ class AppController:
         except Exception:
             pass
 
+    def _save_settings(self) -> None:
+        # 설정 화면이 떠 있으면 위젯 상태를 먼저 동기화한 뒤 저장함
+        if self._step1 is not None and self._current is self._step1:
+            self._step1.sync_config()
+            self._seps = self._step1.get_sep_states()
+        save_settings(self._settings_path, self._config, self._seps)
+
+    def _on_close(self) -> None:
+        try:
+            self._save_settings()
+        except Exception:
+            pass
+        self.root.destroy()
+
     def _clear_screen(self) -> None:
         if self._current:
             self._current.destroy()
@@ -56,12 +77,14 @@ class AppController:
 
     def show_step1(self) -> None:
         self._clear_screen()
-        screen = Step1Screen(self.root, self._config, self.show_progress)
+        screen = Step1Screen(self.root, self._config, self.show_progress, self._seps)
         screen.grid(row=0, column=0, sticky="nsew")
         self._current = screen
+        self._step1 = screen
 
     def show_progress(self, config: AppConfig) -> None:
         self._config = config
+        self._save_settings()
         self._clear_screen()
         screen = ProgressScreen(self.root, self._config, self.show_complete)
         screen.grid(row=0, column=0, sticky="nsew")
