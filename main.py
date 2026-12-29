@@ -4,6 +4,7 @@ from pathlib import Path
 from app.config import AppConfig
 from app.settings_store import SETTINGS_FILENAME, SepState, load_settings, save_settings
 from app.core.organizer import OrganizerResult
+from app.core.paths import get_base_dir
 from app.ui.step1_screen import Step1Screen
 from app.ui.progress_screen import ProgressScreen
 from app.ui.complete_screen import CompleteScreen
@@ -21,7 +22,7 @@ class AppController:
         self.root.columnconfigure(0, weight=1)
 
         # logs/ 디렉토리 초기화 (exe 위치 기준)
-        base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+        base = get_base_dir()
         (base / "logs").mkdir(exist_ok=True)
 
         # 마지막 설정 복원 (settings.json은 logs와 같은 기준 경로)

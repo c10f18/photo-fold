@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 from app.config import AppConfig, FolderEntry
+from app.core.paths import get_base_dir
 from app.core.date_utils import normalize_date, format_date_component
 from app.core.exif_reader import get_shoot_date, SUPPORTED_EXTS
 from app.core.duplicate_handler import get_base_name, resolve_shoot_date
@@ -123,8 +124,7 @@ def run_organize(
     start_time = time.time()
 
     # 로그 파일 경로 설정 (exe 위치 기준)
-    exe_dir = Path(os.path.dirname(os.path.abspath(__file__))).parent.parent
-    log_dir = exe_dir / "logs"
+    log_dir = get_base_dir() / "logs"
     log_dir.mkdir(exist_ok=True)
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     log_path = log_dir / f"{ts}.log"
