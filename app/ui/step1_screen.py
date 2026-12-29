@@ -89,6 +89,7 @@ class Step1Screen(tk.Frame):
 
         # 좌측 컨테이너 (스크롤 가능)
         left_container = tk.Frame(paned)
+        self._left_container = left_container
         left_container.rowconfigure(0, weight=1)
         left_container.columnconfigure(0, weight=1)
         paned.add(left_container, minsize=546)
@@ -168,21 +169,22 @@ class Step1Screen(tk.Frame):
 
         inner = tk.Frame(frame)
         inner.pack(fill="x", padx=4, pady=2)
+        inner.columnconfigure(2, weight=1)
 
-        # 전체 선택/해제 버튼 (첫 줄)
+        # 전체 선택/해제 버튼 (그룹 줄 우측에 세로 배치해 높이 절약)
         btn_bar = tk.Frame(inner)
-        btn_bar.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        btn_bar.grid(row=0, column=2, rowspan=len(EXT_GROUPS), sticky="ne")
         select_all_btn = ttk.Button(btn_bar, command=lambda: self._set_all_exts(True))
-        select_all_btn.pack(side="left", padx=(0, 4))
+        select_all_btn.pack(side="top", fill="x", pady=(0, 2))
         self._labels["btn_ext_select_all"] = select_all_btn
         clear_all_btn = ttk.Button(btn_bar, command=lambda: self._set_all_exts(False))
-        clear_all_btn.pack(side="left")
+        clear_all_btn.pack(side="top", fill="x")
         self._labels["btn_ext_clear_all"] = clear_all_btn
 
         # 그룹별 한 줄: 그룹 체크박스 + 개별 확장자 체크박스
         self._ext_vars: dict[str, tk.BooleanVar] = {}
         self._ext_group_vars: dict[str, tk.BooleanVar] = {}
-        for row, (group, exts) in enumerate(EXT_GROUPS.items(), start=1):
+        for row, (group, exts) in enumerate(EXT_GROUPS.items()):
             group_var = tk.BooleanVar(value=False)
             self._ext_group_vars[group] = group_var
             group_cb = ttk.Checkbutton(inner, variable=group_var, command=lambda g=group: self._on_ext_group_change(g))
@@ -206,18 +208,21 @@ class Step1Screen(tk.Frame):
         self._source_var = tk.StringVar(value=self._config.source_dir)
         self._target_var = tk.StringVar(value=self._config.target_dir)
 
+        # 라벨 + 입력창 + 찾아보기를 한 줄에 배치해 높이 절약
         for key, var in [("label_source", self._source_var), ("label_target", self._target_var)]:
-            lbl = tk.Label(f)
-            lbl.grid(row=row, column=0, sticky="w", padx=8, pady=(6, 0))
+            row_f = tk.Frame(f)
+            row_f.grid(row=row, column=0, sticky="ew", padx=(8, 4), pady=(4, 0))
+            lbl = tk.Label(row_f, width=13, anchor="w")
+            lbl.pack(side="left")
             self._labels[key] = lbl
-            entry = ttk.Entry(f, textvariable=var, width=40)
-            entry.grid(row=row + 1, column=0, sticky="ew", padx=8)
+            entry = ttk.Entry(row_f, textvariable=var, width=40)
+            entry.pack(side="left", fill="x", expand=True)
             var.trace_add("write", lambda *_: self._validate())
             btn_key = f"btn_browse_{key}"
             btn = ttk.Button(f, command=lambda v=var: self._browse(v))
-            btn.grid(row=row + 1, column=1, padx=(0, 8))
+            btn.grid(row=row, column=1, padx=(0, 8), pady=(4, 0))
             self._labels[btn_key] = btn
-            row += 2
+            row += 1
 
         f.columnconfigure(0, weight=1)
 
@@ -320,7 +325,7 @@ class Step1Screen(tk.Frame):
 
         # Treeview
         cols = ("start", "tilde", "end", "folder")
-        self._tree = ttk.Treeview(table_outer, columns=cols, show="headings", height=6)
+        self._tree = ttk.Treeview(table_outer, columns=cols, show="headings", height=5)
         self._tree.grid(row=1, column=0, sticky="ew")
         self._tree.tag_configure("single", foreground="black")
         self._tree.tag_configure("range", foreground="#003399")
@@ -428,9 +433,9 @@ class Step1Screen(tk.Frame):
         self._on_level_change()
 
     def _build_run_button(self) -> None:
-        f = self._left_frame
-        btn_frame = tk.Frame(f)
-        btn_frame.grid(row=8, column=0, columnspan=2, sticky="ew", padx=8, pady=8)
+        # 스크롤 영역 밖(좌측 패널 하단)에 고정해 항상 보이게 함
+        btn_frame = tk.Frame(self._left_container)
+        btn_frame.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=4)
         btn_frame.columnconfigure(0, weight=1)
 
         self._run_err_lbl = tk.Label(btn_frame, foreground="red", anchor="e")
