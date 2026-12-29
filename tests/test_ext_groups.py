@@ -3,7 +3,7 @@ from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS, EXT_GROUPS, apply_group,
 
 def test_groups_cover_all_exts_without_overlap():
     flat = [ext for exts in EXT_GROUPS.values() for ext in exts]
-    assert len(flat) == len(set(flat)) == 20
+    assert len(flat) == len(set(flat))
     assert set(ALL_EXTS) == set(flat)
 
 

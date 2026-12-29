@@ -54,3 +54,12 @@ def test_start_end_dates() -> None:
     assert len(japan) == 1
     assert japan[0].start_date == "2026-01-01"
     assert japan[0].end_date == "2026-01-04"
+
+
+def test_no_merge_keeps_contained_events_separate() -> None:
+    # 병합 해제 시 포함 관계 이벤트(일본여행 ⊇ 도쿄관광)가 각각 별도 항목으로 반환됨
+    events = parse_ics(FIXTURES / "sample.ics", None, None, "_", merge_contained=False)
+    names = {e.folder_name: (e.start_date, e.end_date) for e in events}
+    assert names["일본여행"] == ("2026-01-01", "2026-01-04")
+    assert names["도쿄관광"] == ("2026-01-02", "2026-01-03")
+    assert len(events) == 3

@@ -39,8 +39,9 @@ def parse_ics(
     filter_end: datetime.date | None,
     sep_text: str,
     sep_block: str = "_",
+    merge_contained: bool = True,
 ) -> list[ParsedEvent]:
-    # ICS 파일 파싱 → ParsedEvent 목록 반환
+    # ICS 파일 파싱 → ParsedEvent 목록 반환 (merge_contained=False면 포함 관계 이벤트도 각각 별도 반환)
     with open(path, "rb") as f:
         cal = Calendar.from_ical(f.read())
 
@@ -72,7 +73,7 @@ def parse_ics(
         raw.append((start, end, folder_name))
 
     # 포함 관계 이벤트 병합: A ⊇ B 이면 A 기간 유지, 폴더명 합성
-    merged = _merge_contained(raw, sep_block)
+    merged = _merge_contained(raw, sep_block) if merge_contained else sorted(raw, key=lambda e: (e[0], e[1]))
 
     return [ParsedEvent(
         start_date=s.strftime("%Y-%m-%d"),
