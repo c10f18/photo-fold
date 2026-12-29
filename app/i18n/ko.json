@@ -64,5 +64,6 @@
   "btn_ext_clear_all": "전체 해제",
   "ext_group_photo": "사진",
   "ext_group_raw": "RAW",
-  "ext_group_video": "영상"
+  "ext_group_video": "영상",
+  "folder_unclassified": "미분류"
 }

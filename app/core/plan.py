@@ -186,19 +186,24 @@ def ensure_month_schedules(
 
 
 class PlanModel:
-    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, group_duplicates: bool = True, tolerance_days: int = 7) -> None:
+    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, group_duplicates: bool = True, tolerance_days: int = 7, auto_month_folders: bool = True) -> None:
         self.photos: dict[Path, PhotoRecord] = {r.path: r for r in records}
         self.new_paths: set[Path] = set()
         self._group = group_duplicates
         self._tolerance = tolerance_days
+        self._auto_month = auto_month_folders
         self.dates: dict[Path, ShotDate] = {}
         self.state = ModelState((), {}, settings, frozenset())
         self._refresh_dates()
-        self.state = ensure_month_schedules(self.state, self._known_dates())
+        self._ensure_months()
 
     # --- 날짜/스냅샷 ---
     def _refresh_dates(self) -> None:
         self.dates = effective_dates(list(self.photos.values()), self._group, self._tolerance)
+
+    def _ensure_months(self) -> None:
+        if self._auto_month:
+            self.state = ensure_month_schedules(self.state, self._known_dates())
 
     def _known_dates(self) -> list[datetime.date]:
         return [s.date for s in self.dates.values() if s.date and s.source not in _UNPLACEABLE]
@@ -262,7 +267,7 @@ class PlanModel:
         self.new_paths.update(diff.added)
         self.state = replace(self.state, overrides=overrides)
         self._refresh_dates()
-        self.state = ensure_month_schedules(self.state, self._known_dates())
+        self._ensure_months()
 
     # --- 분류 ---
     def assign(self) -> dict[Path, str]:
@@ -339,7 +344,8 @@ class PlanModel:
         folders: list[tuple[tuple[str, ...], list[Path]]] = []
 
         def walk(node: FolderNode) -> None:
-            if node.id != "root" and node.droppable:
+            # 미분류는 사진이 있을 때만 폴더로 취급 (일정/월 폴더와 달리 빈 폴더로 만들지 않음)
+            if node.id != "root" and node.droppable and (node.photos or node.id != UNCLASSIFIED_ID):
                 folders.append((node.parts, sorted(node.photos)))
                 items.extend(PlanItem(p, target_dir.joinpath(*node.parts), node.id) for p in sorted(node.photos))
             for c in node.children:

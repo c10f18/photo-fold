@@ -64,5 +64,6 @@
   "btn_ext_clear_all": "Clear All",
   "ext_group_photo": "Photo",
   "ext_group_raw": "RAW",
-  "ext_group_video": "Video"
+  "ext_group_video": "Video",
+  "folder_unclassified": "Unclassified"
 }
