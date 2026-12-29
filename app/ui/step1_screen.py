@@ -9,6 +9,7 @@ from app.config import AppConfig, FolderEntry
 from app.core.date_utils import normalize_date, format_date_component
 from app.core.calendar_parser import parse_ics
 from app.core.organizer import build_target_path
+from app.core.ext_groups import EXT_GROUPS, DEFAULT_EXTS, apply_group, is_group_selected
 
 
 # 금지 문자 셋
@@ -26,15 +27,6 @@ _FMT_L1_L3_OPTS = ["yyyy", "yy"]
 _FMT_L2_L2_OPTS = ["mm", "m", "mmdd", "mm-dd", "dd", "d"]
 _FMT_L2_L3_OPTS = ["mm", "m"]
 _FMT_L3_L3_OPTS = ["dd", "d"]
-
-# 지원 확장자 전체 목록 (앞 4개가 기본 선택)
-_ALL_EXTS = [
-    ".jpg", ".jpeg", ".png", ".mp4",
-    ".heic", ".heif", ".tif", ".tiff", ".raw", ".cr2", ".nef",
-    ".arw", ".dng", ".raf", ".orf", ".rw2",
-    ".mov", ".avi", ".mkv", ".m4v",
-]
-_DEFAULT_EXTS = {".jpg", ".jpeg", ".png", ".mp4"}
 
 # 미리보기용 샘플 날짜
 _SAMPLE_DATES = [datetime.date(2026, 1, 1), datetime.date(2026, 1, 15), datetime.date(2026, 2, 5), datetime.date(2026, 2, 20), datetime.date(2026, 3, 10), datetime.date(2026, 4, 8)]
@@ -186,12 +178,35 @@ class Step1Screen(tk.Frame):
         inner = tk.Frame(frame)
         inner.pack(fill="x", padx=4, pady=2)
 
+        # 전체 선택/해제 버튼 (첫 줄)
+        btn_bar = tk.Frame(inner)
+        btn_bar.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        select_all_btn = ttk.Button(btn_bar, command=lambda: self._set_all_exts(True))
+        select_all_btn.pack(side="left", padx=(0, 4))
+        self._labels["btn_ext_select_all"] = select_all_btn
+        clear_all_btn = ttk.Button(btn_bar, command=lambda: self._set_all_exts(False))
+        clear_all_btn.pack(side="left")
+        self._labels["btn_ext_clear_all"] = clear_all_btn
+
+        # 그룹별 한 줄: 그룹 체크박스 + 개별 확장자 체크박스
         self._ext_vars: dict[str, tk.BooleanVar] = {}
-        for ext in _ALL_EXTS:
-            var = tk.BooleanVar(value=ext in _DEFAULT_EXTS)
-            self._ext_vars[ext] = var
-            cb = ttk.Checkbutton(inner, text=ext, variable=var, command=self._on_ext_change)
-            cb.pack(side="left", padx=2)
+        self._ext_group_vars: dict[str, tk.BooleanVar] = {}
+        for row, (group, exts) in enumerate(EXT_GROUPS.items(), start=1):
+            group_var = tk.BooleanVar(value=False)
+            self._ext_group_vars[group] = group_var
+            group_cb = ttk.Checkbutton(inner, variable=group_var, command=lambda g=group: self._on_ext_group_change(g))
+            group_cb.grid(row=row, column=0, sticky="w", padx=(0, 8))
+            self._labels[f"ext_group_{group}"] = group_cb
+
+            exts_frame = tk.Frame(inner)
+            exts_frame.grid(row=row, column=1, sticky="w")
+            for ext in exts:
+                var = tk.BooleanVar(value=ext in DEFAULT_EXTS)
+                self._ext_vars[ext] = var
+                cb = ttk.Checkbutton(exts_frame, text=ext, variable=var, command=self._on_ext_change)
+                cb.pack(side="left", padx=2)
+
+        self._sync_ext_group_vars()
 
     def _build_path_section(self) -> None:
         f = self._left_frame
@@ -470,6 +485,11 @@ class Step1Screen(tk.Frame):
             "dup_tolerance_days": "dup_tolerance_days",
             "keep_empty_folders": "keep_empty_folders",
             "label_ext_filter": "label_ext_filter",
+            "btn_ext_select_all": "btn_ext_select_all",
+            "btn_ext_clear_all": "btn_ext_clear_all",
+            "ext_group_photo": "ext_group_photo",
+            "ext_group_raw": "ext_group_raw",
+            "ext_group_video": "ext_group_video",
             "label_folder_level": "label_folder_level",
             "label_date_fmt_l1": "label_date_fmt_l1",
             "label_date_fmt_l2": "label_date_fmt_l2",
@@ -640,6 +660,26 @@ class Step1Screen(tk.Frame):
 
     def _on_ext_change(self) -> None:
         self._config.selected_exts = [ext for ext, var in self._ext_vars.items() if var.get()]
+        self._sync_ext_group_vars()
+
+    def _on_ext_group_change(self, group: str) -> None:
+        # 그룹 체크 상태에 맞춰 소속 확장자 전체 선택/해제
+        selected = {ext for ext, var in self._ext_vars.items() if var.get()}
+        selected = apply_group(group, selected, self._ext_group_vars[group].get())
+        for ext, var in self._ext_vars.items():
+            var.set(ext in selected)
+        self._on_ext_change()
+
+    def _set_all_exts(self, checked: bool) -> None:
+        for var in self._ext_vars.values():
+            var.set(checked)
+        self._on_ext_change()
+
+    def _sync_ext_group_vars(self) -> None:
+        # 개별 확장자 상태에 맞춰 그룹 체크 갱신 (일부만 선택이면 해제 표시)
+        selected = {ext for ext, var in self._ext_vars.items() if var.get()}
+        for group, var in self._ext_group_vars.items():
+            var.set(is_group_selected(group, selected))
 
     # ─── 컬럼 정렬 ──────────────────────────────────────────────
 
