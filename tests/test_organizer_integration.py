@@ -4,7 +4,7 @@ organizer 통합 테스트 - tests/testData/ 기반
     1. test_full_with_events       - 이벤트 설정, 중복 그루핑 ON, tolerance=7
     2. test_no_group_duplicates    - 중복 그루핑 OFF → 각자 날짜 폴더
     3. test_tolerance_boundary     - tolerance=6 시 7일 경계값 파일이 독립 분류
-    4. test_ctime_fallback         - EXIF/파일명 날짜 없는 파일이 unknown 아닌 폴더로
+    4. test_ctime_fallback         - EXIF/파일명 날짜 없는 파일이 미분류 폴더로
     5. test_event_range_coverage   - 이벤트 범위 내 모든 파일이 이벤트 폴더로
     6. test_reverse_dup_independent- 역순 중복(원본이 더 최신)이 독립 분류
     7. test_no_events              - 이벤트 없을 때 일반 날짜 폴더로 분류
@@ -15,7 +15,10 @@ import pytest
 from pathlib import Path
 from app.config import AppConfig, FolderEntry
 from app.core.organizer import run_organize
+from app.i18n import t
 from tests.generate_testdata import TESTDATA_DIR, MANIFEST_PATH, FILE_SPECS
+
+UNCLASSIFIED = t("folder_unclassified")
 
 # 통합 테스트에서 사용할 전체 지원 확장자
 _ALL_EXTS = [
@@ -73,9 +76,9 @@ def test_full_with_events(tmp_path: Path) -> None:
 
     for f in manifest["files"]:
         expected = f["expected_folder"]
-        if expected == datetime.date.today().strftime("%y%m%d"):
-            # ctime 폴백 그룹: 오늘 날짜 폴더여야 함
-            expected = today_str
+        if expected == today_str:
+            # 날짜를 알 수 없는 파일(ctime 추정)은 미분류 폴더로 감
+            expected = UNCLASSIFIED
         _assert_file_in(tmp_path, expected, f["name"])
 
 
@@ -115,15 +118,14 @@ def test_ctime_fallback(tmp_path: Path) -> None:
     config = _make_config(tmp_path, group_duplicates=False, with_events=False)
     _run(config)
 
-    today_str = datetime.date.today().strftime("%y%m%d")
     ctime_files = ["no_date_photo_001.jpg", "no_date_photo_002.jpg",
                    "no_date_photo_003.jpg", "random_image_001.jpg", "random_image_002.jpg"]
 
+    # 날짜를 알 수 없는 파일은 실행 날짜와 무관하게 타겟 루트의 미분류 폴더로 복사됨
     for fname in ctime_files:
-        # unknown 폴더가 아닌, 오늘 날짜 폴더로 분류돼야 함
-        _assert_file_in(tmp_path, today_str, fname)
-        unknown = tmp_path / "unknown" / fname
-        assert not unknown.exists(), f"{fname} 이 unknown 폴더로 잘못 분류됨"
+        _assert_file_in(tmp_path, UNCLASSIFIED, fname)
+    assert not (tmp_path / "unknown").exists()
+    assert not (tmp_path / datetime.date.today().strftime("%y%m%d")).exists()
 
 
 # ─── 5. 이벤트 범위 내 파일 전부 이벤트 폴더로 ─────────────────────────────
