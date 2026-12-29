@@ -2,9 +2,9 @@
 
 # 그룹 키 → 소속 확장자 (표시 순서 유지)
 EXT_GROUPS: dict[str, list[str]] = {
-    "photo": [".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff"],
-    "raw": [".raw", ".cr2", ".nef", ".arw", ".dng", ".raf", ".orf", ".rw2"],
-    "video": [".mp4", ".mov", ".avi", ".mkv", ".m4v"],
+    "photo": [".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp", ".bmp", ".gif"],
+    "raw": [".raw", ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".sr2", ".dng", ".raf", ".orf", ".rw2", ".srw", ".pef", ".rwl"],
+    "video": [".mp4", ".mov", ".avi", ".mkv", ".m4v", ".3gp", ".wmv", ".mts", ".m2ts", ".mpg", ".webm"],
 }
 
 ALL_EXTS: list[str] = [ext for exts in EXT_GROUPS.values() for ext in exts]
