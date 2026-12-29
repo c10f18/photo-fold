@@ -59,5 +59,10 @@
   "log_error": "Error",
   "invalid_date_restore": "Invalid date. Restored to previous value.",
   "keep_empty_folders": "Keep empty folders",
-  "label_ext_filter": "File Types"
+  "label_ext_filter": "File Types",
+  "btn_ext_select_all": "Select All",
+  "btn_ext_clear_all": "Clear All",
+  "ext_group_photo": "Photo",
+  "ext_group_raw": "RAW",
+  "ext_group_video": "Video"
 }

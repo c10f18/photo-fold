@@ -59,5 +59,10 @@
   "log_error": "오류",
   "invalid_date_restore": "유효하지 않은 날짜. 이전 값으로 복원됨.",
   "keep_empty_folders": "사진 없는 폴더 유지",
-  "label_ext_filter": "처리 파일 형식"
+  "label_ext_filter": "처리 파일 형식",
+  "btn_ext_select_all": "전체 선택",
+  "btn_ext_clear_all": "전체 해제",
+  "ext_group_photo": "사진",
+  "ext_group_raw": "RAW",
+  "ext_group_video": "영상"
 }
