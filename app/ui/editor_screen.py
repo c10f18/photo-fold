@@ -16,6 +16,7 @@ from app.core.thumbnails import THUMB_LARGE, THUMB_SMALL, ThumbCache, ThumbnailL
 from app.i18n import t
 from app.settings_store import FMT_OPTS_BY_LEVEL, fit_formats
 from app.ui.drag_drop import DragController
+from app.ui.execute_dialog import ask_execute
 from app.ui.file_table import FileTable
 from app.ui.folder_tree import FolderTree
 from app.ui.icons import icon_button, icon_radio
@@ -544,11 +545,13 @@ class EditorScreen(tk.Frame):
         self._run_btn.config(state="normal")
 
     def _start_execute(self) -> None:
-        if self._session.options.delete_source and not messagebox.askyesno(t("confirm_delete_title"), t("confirm_delete_msg"), parent=self):
+        session = self._session
+        picked = ask_execute(self, session.source_dir, str(session.target_dir) if str(session.target_dir) != "." else "", session.options, session.summary())
+        if picked is None or (picked[1].delete_source and not messagebox.askyesno(t("confirm_delete_title"), t("confirm_delete_msg"), parent=self)):
             self._finish_execute_check()
             return
         self._watcher.stop()
-        plan, header, options = self._session.to_execution()
+        plan, header, options = session.to_execution(*picked)
         self._on_execute(plan, header, options)
 
     def confirm_leave(self) -> bool:

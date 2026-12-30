@@ -116,6 +116,10 @@ class AppController:
         settings = session.model.state.settings
         self._config.folder_level = settings.level
         self._config.date_fmt_l1, self._config.date_fmt_l2, self._config.date_fmt_l3 = settings.date_fmts
+        # 실행 직전에 고른 타겟 폴더와 옵션도 다음 실행의 초기값으로 저장함 (원본 삭제는 저장하지 않음)
+        self._config.target_dir = str(header.target_dir)
+        self._config.overwrite_duplicates = options.overwrite_duplicates
+        self._config.keep_empty_folders = options.keep_empty_folders
         self._save_settings()
         self._clear_screen()
         run_fn = lambda progress_cb, log_cb: execute_plan(plan, header, options, progress_cb, log_cb)  # noqa: E731

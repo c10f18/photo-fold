@@ -147,5 +147,10 @@
   "editor_bulk": "Create month folders for all months",
   "cal_year": "{year}",
   "cal_month": "{month:02d}",
-  "cal_months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
+  "cal_months": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+  "exec_title": "Confirm run",
+  "exec_start": "Start",
+  "exec_start_move": "Move (delete originals)",
+  "exec_summary": "{photos} photos → {folders} folders, {unclassified} unclassified",
+  "exec_target_inside_source": "⚠ The target folder is inside the source folder or the same as it. This can cause trouble when rescanning or deleting the source."
 }

@@ -147,5 +147,10 @@
   "editor_bulk": "월 폴더 일괄 생성",
   "cal_year": "{year}년",
   "cal_month": "{month}월",
-  "cal_months": "1월,2월,3월,4월,5월,6월,7월,8월,9월,10월,11월,12월"
+  "cal_months": "1월,2월,3월,4월,5월,6월,7월,8월,9월,10월,11월,12월",
+  "exec_title": "실행 확인",
+  "exec_start": "시작",
+  "exec_start_move": "이동 시작 (원본 삭제)",
+  "exec_summary": "사진 {photos}장 → 폴더 {folders}개, 미분류 {unclassified}장",
+  "exec_target_inside_source": "⚠ 타겟 폴더가 소스 폴더 안이거나 같은 폴더입니다. 소스를 다시 스캔하거나 삭제할 때 꼬일 수 있습니다."
 }
