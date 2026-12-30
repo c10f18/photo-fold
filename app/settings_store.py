@@ -145,8 +145,10 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
     return _restore_seps(data, config)
 
 
-def load_settings(path: Path, config: AppConfig) -> dict[str, SepState]:
-    # 읽기 실패/손상 시 기본값 사용
+def load_settings(path: Path, config: AppConfig, legacy_path: Path | None = None) -> dict[str, SepState]:
+    # 읽기 실패/손상 시 기본값 사용. path가 없고 legacy_path(v1.1.0 위치)가 있으면 한 번 읽어서 초기값으로 씀
+    if not path.exists() and legacy_path is not None and legacy_path.exists():
+        path = legacy_path
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -155,8 +157,9 @@ def load_settings(path: Path, config: AppConfig) -> dict[str, SepState]:
 
 
 def save_settings(path: Path, config: AppConfig, seps: dict[str, SepState]) -> None:
-    # 쓰기 실패는 무시함
+    # 쓰기 실패는 무시함. 폴더가 없으면 생성함
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(serialize_settings(config, seps), ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass

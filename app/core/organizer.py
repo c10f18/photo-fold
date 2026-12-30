@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 from app.config import AppConfig, FolderEntry
-from app.core.paths import get_base_dir
+from app.core.paths import get_data_dir
 from app.core.date_utils import normalize_date, format_date_component
 from app.core.plan import ExecutionPlan, FolderKind, PlanModel, PlanSettings, Schedule, new_schedule_id
 from app.core.scanner import scan
@@ -162,7 +162,7 @@ def execute_plan(
 ) -> OrganizerResult:
     # 계획에 적힌 대로만 복사/이동함 (실행 시점에 날짜를 다시 판정하지 않음)
     start_time = time.time()
-    log_dir = log_dir or get_base_dir() / "logs"
+    log_dir = log_dir or get_data_dir() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     log_path = log_dir / f"{ts}.log"

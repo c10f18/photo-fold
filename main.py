@@ -8,7 +8,7 @@ from app.settings_store import SETTINGS_FILENAME, SepState, default_seps, load_s
 from app.core.editor_session import EditorSession
 from app.core.organizer import ExecuteOptions, OrganizerResult, PlanHeader, execute_plan
 from app.core.plan import ExecutionPlan
-from app.core.paths import get_base_dir
+from app.core.paths import get_base_dir, get_data_dir
 from app.ui.editor_screen import EditorScreen
 from app.ui.scan_screen import ScanScreen
 from app.ui.start_screen import StartScreen
@@ -27,14 +27,10 @@ class AppController:
         self.root.rowconfigure(0, weight=1)
         self.root.columnconfigure(0, weight=1)
 
-        # logs/ 디렉토리 초기화 (exe 위치 기준)
-        base = get_base_dir()
-        (base / "logs").mkdir(exist_ok=True)
-
-        # 마지막 설정 복원 (settings.json은 logs와 같은 기준 경로)
-        self._settings_path = base / SETTINGS_FILENAME
+        # 마지막 설정 복원 (.photo_fold/settings.json, 없으면 v1.1.0 위치의 settings.json을 한 번 읽음)
+        self._settings_path = get_data_dir() / SETTINGS_FILENAME
         self._config = AppConfig()
-        self._seps: dict[str, SepState] = load_settings(self._settings_path, self._config)
+        self._seps: dict[str, SepState] = load_settings(self._settings_path, self._config, get_base_dir() / SETTINGS_FILENAME)
         i18n.set_language(self._config.language)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._current: tk.Frame | None = None
