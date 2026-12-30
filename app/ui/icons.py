@@ -13,6 +13,7 @@ _GLYPHS = {
     "undo": ("\uE7A7", "↩"),
     "redo": ("\uE7A6", "↪"),
     "add": ("\uE710", "＋"),
+    "globe": ("\uE774", "🌐"),
     "edit": ("\uE70F", "✎"),
     "clone": ("\uE8C8", "⧉"),
     "delete": ("\uE74D", "✕"),

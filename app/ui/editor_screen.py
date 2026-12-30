@@ -23,6 +23,7 @@ from app.ui.icons import icon_button, icon_radio
 from app.ui.import_dialog import run_import_flow
 from app.ui.photo_view import PhotoRow, PhotoViewBase
 from app.ui.schedule_list import ScheduleList
+from app.ui.language_button import language_button
 from app.ui.settings_bar import SettingsBar
 from app.ui.thumb_grid import ThumbGrid
 from app.ui.tooltip import Tooltip
@@ -36,8 +37,9 @@ _VIEW_MODES = (("details", "editor_view_details"), ("small", "editor_view_small"
 
 class EditorScreen(tk.Frame):
     # 가상 분류 편집 화면. 모델 변경은 모두 EditorSession을 거치고, 화면은 _refresh()로 모델에서 다시 그림
-    def __init__(self, parent: tk.Widget, config: AppConfig, session: EditorSession, on_execute: Callable[[ExecutionPlan, PlanHeader, ExecuteOptions], None], on_back: Callable[[], None]) -> None:
+    def __init__(self, parent: tk.Widget, config: AppConfig, session: EditorSession, on_execute: Callable[[ExecutionPlan, PlanHeader, ExecuteOptions], None], on_back: Callable[[], None], on_language: Callable[[str], None]) -> None:
         super().__init__(parent)
+        self._on_language = on_language
         self._config = config
         self._session = session
         self._on_execute = on_execute
@@ -58,6 +60,10 @@ class EditorScreen(tk.Frame):
         self._refresh()
         self._watcher = ChangeWatcher(self._root, session.detect_changes, self._on_check_result)
         self._watcher.start()
+
+    @property
+    def session(self) -> EditorSession:
+        return self._session
 
     def _post(self, fn: Callable[[], None]) -> None:
         # 백그라운드 스레드 → UI 스레드 (기존 화면과 같은 after 방식, 창이 닫힌 뒤에는 무시)
@@ -94,7 +100,7 @@ class EditorScreen(tk.Frame):
         self._build_status_bar()
 
     def _build_settings_block(self) -> None:
-        # 1블록: 이전 단계 / 레벨·날짜 형식 / 폴더명 구분자 / 캘린더 가져오기. 너비가 모자라면 구분자만 둘째 줄로 내림
+        # 1블록: 이전 단계 / 레벨·날짜 형식 / 폴더명 구분자 / 캘린더 가져오기·언어. 너비가 모자라면 구분자만 둘째 줄로 내림
         block = ttk.Frame(self, padding=(10, 8))
         block.grid(row=0, column=0, sticky="ew")
         block.columnconfigure(1, weight=1)
@@ -120,6 +126,7 @@ class EditorScreen(tk.Frame):
             combo.pack(side="left", padx=(6 if i == 0 else 2, 0))
             self._fmt_combos.append(combo)
 
+        language_button(right, self._config.language, self._on_language).pack(side="right", padx=(6, 0))
         help_btn = ttk.Button(right, text="?", width=2, command=self._open_import_help)
         help_btn.pack(side="right")
         Tooltip(help_btn, t("editor_import_help"))

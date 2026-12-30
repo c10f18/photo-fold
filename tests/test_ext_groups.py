@@ -1,4 +1,4 @@
-from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS, EXT_GROUPS, apply_group, is_group_selected
+from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS, EXT_GROUPS, apply_group, is_group_selected, format_exts, parse_exts
 
 
 def test_groups_cover_all_exts_without_overlap():
@@ -38,3 +38,19 @@ def test_group_state_follows_individual_change():
     assert is_group_selected("video", selected)
     selected.discard(".mov")
     assert not is_group_selected("video", selected)
+
+
+def test_parse_exts_accepts_comma_separated_with_or_without_dot() -> None:
+    assert parse_exts("jpg, .PNG ,mp4") == [".jpg", ".png", ".mp4"]
+    assert parse_exts(".jpg, .jpg") == [".jpg"]
+    assert parse_exts("xyz") == [".xyz"]   # 목록에 없는 확장자도 허용
+
+
+def test_parse_exts_rejects_bad_format() -> None:
+    for text in ("", "  ", "jpg png", "jpg;png", "jpg,,png", "jpg,", ".", "j.pg", "jp-g"):
+        assert parse_exts(text) is None
+
+
+def test_format_exts_orders_known_then_extra() -> None:
+    assert format_exts({".mp4", ".jpg", ".xyz", ".abc"}, [".xyz", ".abc"]) == ".jpg, .mp4, .xyz, .abc"
+    assert parse_exts(format_exts({".png", ".cr2"})) == [".png", ".cr2"]

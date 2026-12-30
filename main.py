@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
@@ -10,7 +11,7 @@ from app.core.plan import ExecutionPlan
 from app.core.paths import get_base_dir
 from app.ui.editor_screen import EditorScreen
 from app.ui.scan_screen import ScanScreen
-from app.ui.step1_screen import Step1Screen
+from app.ui.start_screen import StartScreen
 from app.ui.progress_screen import ProgressScreen
 from app.ui.complete_screen import CompleteScreen
 import app.i18n as i18n
@@ -35,10 +36,9 @@ class AppController:
         self._config = AppConfig()
         self._seps: dict[str, SepState] = load_settings(self._settings_path, self._config)
         i18n.set_language(self._config.language)
-        self._step1: Step1Screen | None = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._current: tk.Frame | None = None
-        self.show_step1()
+        self.show_start()
 
     def _set_icon(self) -> None:
         # frozen 시 _MEIPASS(번들 압축 해제 경로), 개발 시 소스 루트 기준
@@ -63,10 +63,9 @@ class AppController:
             pass
 
     def _save_settings(self) -> None:
-        # 설정 화면이 떠 있으면 위젯 상태를 먼저 동기화한 뒤 저장함
-        if self._step1 is not None and self._current is self._step1:
-            self._step1.sync_config()
-            self._seps = self._step1.get_sep_states()
+        # 시작 화면이 떠 있으면 위젯 상태를 먼저 동기화한 뒤 저장함
+        if isinstance(self._current, StartScreen):
+            self._current.sync_config()
         save_settings(self._settings_path, self._config, self._seps)
 
     def _on_close(self) -> None:
@@ -84,12 +83,26 @@ class AppController:
             self._current.destroy()
             self._current = None
 
-    def show_step1(self) -> None:
+    def show_start(self) -> None:
         self._clear_screen()
-        screen = Step1Screen(self.root, self._config, self.show_scan, self._seps)
+        screen = StartScreen(self.root, self._config, self.show_scan, self._change_language)
         screen.grid(row=0, column=0, sticky="nsew")
         self._current = screen
-        self._step1 = screen
+
+    def _change_language(self, lang: str) -> None:
+        # 언어를 바꾸고 현재 화면을 새 언어로 다시 그림 (시작 화면 입력값과 편집 내용은 유지)
+        if lang == self._config.language:
+            return
+        self._config.language = lang
+        self._save_settings()
+        i18n.set_language(lang)
+        if isinstance(self._current, EditorScreen):
+            session = self._current.session
+            # 미분류 폴더 이름도 새 언어로 (되돌리기 기록에는 넣지 않음)
+            session.model.set_settings(replace(session.model.state.settings, unclassified_name=i18n.t("folder_unclassified")))
+            self.show_editor(session)
+        else:
+            self.show_start()
 
     def show_scan(self, config: AppConfig) -> None:
         self._config = config
@@ -100,14 +113,14 @@ class AppController:
         self._current = screen
 
     def _on_scan_back(self, message: str | None) -> None:
-        self.show_step1()
+        self.show_start()
         if message:
             messagebox.showinfo("PhotoFold", message, parent=self.root)
 
     def show_editor(self, session: EditorSession) -> None:
         self._clear_screen()
         on_execute = lambda plan, header, options: self.show_progress(session, plan, header, options)  # noqa: E731
-        screen = EditorScreen(self.root, self._config, session, on_execute, self.show_step1)
+        screen = EditorScreen(self.root, self._config, session, on_execute, self.show_start, self._change_language)
         screen.grid(row=0, column=0, sticky="nsew")
         self._current = screen
 
@@ -116,12 +129,6 @@ class AppController:
         settings = session.model.state.settings
         self._config.folder_level = settings.level
         self._config.date_fmt_l1, self._config.date_fmt_l2, self._config.date_fmt_l3 = settings.date_fmts
-        self._config.sep_block, self._config.sep_range = settings.sep_block, settings.sep_range
-        self._seps = default_seps(self._config)
-        # 실행 직전에 고른 타겟 폴더와 옵션도 다음 실행의 초기값으로 저장함 (원본 삭제는 저장하지 않음)
-        self._config.target_dir = str(header.target_dir)
-        self._config.overwrite_duplicates = options.overwrite_duplicates
-        self._config.keep_empty_folders = options.keep_empty_folders
         self._config.sep_block, self._config.sep_range = settings.sep_block, settings.sep_range
         self._seps = default_seps(self._config)
         # 실행 직전에 고른 타겟 폴더와 옵션도 다음 실행의 초기값으로 저장함 (원본 삭제는 저장하지 않음)
