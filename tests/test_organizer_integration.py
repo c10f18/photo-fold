@@ -72,11 +72,10 @@ def test_full_with_events(tmp_path: Path) -> None:
     _run(config)
 
     manifest = _load_manifest()
-    today_str = datetime.date.today().strftime("%y%m%d")
 
     for f in manifest["files"]:
         expected = f["expected_folder"]
-        if expected == today_str:
+        if f["category"] == "no_exif_ctime":
             # 날짜를 알 수 없는 파일(ctime 추정)은 미분류 폴더로 감
             expected = UNCLASSIFIED
         _assert_file_in(tmp_path, expected, f["name"])

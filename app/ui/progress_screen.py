@@ -2,15 +2,15 @@ import tkinter as tk
 from tkinter import ttk, scrolledtext
 import threading
 from typing import Callable
-from app.config import AppConfig
-from app.core.organizer import run_organize, OrganizerResult
+from app.core.organizer import OrganizerResult
 from app.i18n import t
 
 
 class ProgressScreen(tk.Frame):
-    def __init__(self, parent: tk.Widget, config: AppConfig, on_complete: Callable[[OrganizerResult], None]) -> None:
+    # run_fn(progress_cb, log_cb): 실행할 작업 (백그라운드 스레드에서 호출됨)
+    def __init__(self, parent: tk.Widget, run_fn: Callable[[Callable[[int, int], None], Callable[[str, bool], None]], OrganizerResult], on_complete: Callable[[OrganizerResult], None]) -> None:
         super().__init__(parent)
-        self._config = config
+        self._run_fn = run_fn
         self._on_complete = on_complete
         self._root = parent.winfo_toplevel()
         self._build_ui()
@@ -35,12 +35,12 @@ class ProgressScreen(tk.Frame):
         self._log.tag_configure("error", foreground="red")
 
     def _start_worker(self) -> None:
-        # 백그라운드 스레드에서 organizer 실행
+        # 백그라운드 스레드에서 작업 실행
         worker = threading.Thread(target=self._worker, daemon=True)
         worker.start()
 
     def _worker(self) -> None:
-        result = run_organize(self._config, self._progress_cb, self._log_cb)
+        result = self._run_fn(self._progress_cb, self._log_cb)
         self._root.after(0, self._on_done, result)
 
     def _progress_cb(self, current: int, total: int) -> None:

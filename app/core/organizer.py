@@ -228,7 +228,7 @@ def execute_plan(
     return OrganizerResult(total=total, success=success, error=error, elapsed=elapsed, log_path=str(log_path))
 
 
-def _schedule_from_entry(entry: FolderEntry) -> Schedule | None:
+def schedule_from_entry(entry: FolderEntry) -> Schedule | None:
     start, end = _parse_entry_dates(entry)
     if start is None or end is None:
         return None
@@ -248,7 +248,7 @@ def run_organize(
     settings = PlanSettings(config.folder_level, fmts, config.sep_block, config.sep_range, t("folder_unclassified"))
     model = PlanModel(records, settings, config.group_duplicates, config.dup_date_tolerance, auto_month_folders=False)
     for entry in config.folder_entries:
-        schedule = _schedule_from_entry(entry)
+        schedule = schedule_from_entry(entry)
         if schedule is not None:
             model.add_schedule(schedule)
 

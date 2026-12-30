@@ -255,6 +255,10 @@ class PlanModel:
             return target_id
         return None
 
+    def paused_override_count(self) -> int:
+        # 현재 형식에서는 적용되지 않아 일시 무시 중인 수동 지정 건수 (상태바 안내용)
+        return sum(1 for p, target in self.state.overrides.items() if p in self.photos and self._resolve_override(target) is None)
+
     # --- 스캔 이후 변경 반영 ---
     def apply_diff(self, diff: ScanDiff, records: list[PhotoRecord]) -> None:
         # 추가/수정된 파일의 레코드를 반영하고 삭제된 파일은 수동 지정과 함께 제거 (일정/레벨/수동 지정은 유지)
