@@ -3,7 +3,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 from app.config import AppConfig
-from app.settings_store import SETTINGS_FILENAME, SepState, load_settings, save_settings
+from app.settings_store import SETTINGS_FILENAME, SepState, default_seps, load_settings, save_settings
 from app.core.editor_session import EditorSession
 from app.core.organizer import ExecuteOptions, OrganizerResult, PlanHeader, execute_plan
 from app.core.plan import ExecutionPlan
@@ -116,6 +116,14 @@ class AppController:
         settings = session.model.state.settings
         self._config.folder_level = settings.level
         self._config.date_fmt_l1, self._config.date_fmt_l2, self._config.date_fmt_l3 = settings.date_fmts
+        self._config.sep_block, self._config.sep_range = settings.sep_block, settings.sep_range
+        self._seps = default_seps(self._config)
+        # 실행 직전에 고른 타겟 폴더와 옵션도 다음 실행의 초기값으로 저장함 (원본 삭제는 저장하지 않음)
+        self._config.target_dir = str(header.target_dir)
+        self._config.overwrite_duplicates = options.overwrite_duplicates
+        self._config.keep_empty_folders = options.keep_empty_folders
+        self._config.sep_block, self._config.sep_range = settings.sep_block, settings.sep_range
+        self._seps = default_seps(self._config)
         # 실행 직전에 고른 타겟 폴더와 옵션도 다음 실행의 초기값으로 저장함 (원본 삭제는 저장하지 않음)
         self._config.target_dir = str(header.target_dir)
         self._config.overwrite_duplicates = options.overwrite_duplicates

@@ -31,6 +31,8 @@
   "confirm_import_msg": "Importing will overwrite folder names for matching date ranges.\nProceed?",
   "btn_yes": "Yes",
   "btn_no": "No",
+  "sep_block_short": "Separator",
+  "sep_range_short": "Period",
   "label_folder_level": "Folder Level",
   "label_date_fmt_l1": "Level 1 Date Format",
   "label_date_fmt_l2": "Level 2 Date Format",
