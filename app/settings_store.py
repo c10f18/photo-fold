@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from app.config import AppConfig
-from app.core.exif_reader import SUPPORTED_EXTS
+from app.core.ext_groups import parse_exts
 
 
 SETTINGS_FILENAME = "settings.json"
@@ -130,7 +130,8 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
 
     exts = data.get("selected_exts")
     if isinstance(exts, list):
-        valid = [e for e in exts if isinstance(e, str) and e in SUPPORTED_EXTS]
+        # 형식이 맞는 확장자만 복원함 (지원 목록 밖 확장자도 시작 화면에서 쓸 수 있으므로 버리지 않음)
+        valid = [parsed[0] for e in exts if isinstance(e, str) and (parsed := parse_exts(e)) is not None]
         config.selected_exts = list(dict.fromkeys(valid))
 
     # 레벨과 날짜 형식은 서로 의존하므로 함께 검증함 (하나라도 틀리면 레벨 묶음 전체를 기본값으로 둠)
