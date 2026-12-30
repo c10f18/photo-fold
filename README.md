@@ -54,7 +54,7 @@ ICS 캘린더와 연동해 특정 기간을 하나의 이벤트 폴더로 묶는
 | 🔄 중복 파일 처리 | 덮어쓰기 또는 `_1`, `_2` suffix 자동 부여 선택 가능 |
 | 🧹 빈 폴더 정리 | 작업 후 사진 없는 빈 폴더 자동 삭제 (옵션) |
 | 🌐 다국어 지원 | 한국어 / English 전환 (재시작 불필요) |
-| 📋 실행 로그 | `logs/YYYYMMDD_HHmmss.log` 자동 저장 |
+| 📋 실행 로그 | `.photo_fold/logs/YYYYMMDD_HHmmss.log` 자동 저장 |
 
 ---
 
@@ -163,7 +163,7 @@ photofold/
 │   ├── test_organizer_integration.py  # organizer 통합 테스트
 │   ├── fixtures/               # 테스트용 샘플 파일
 │   └── testData/               # 자동 생성 (gitignore)
-├── logs/                       # 실행 로그 (자동 생성)
+├── .photo_fold/                # 설정·실행 로그 (자동 생성)
 ├── SPEC.md                     # 상세 명세서
 └── requirements.txt
 ```

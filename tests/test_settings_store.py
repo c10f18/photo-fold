@@ -58,7 +58,7 @@ def test_invalid_items_fall_back_individually() -> None:
         "folder_level": 9,
         "date_fmt_l1": "zzz",
         "keep_empty_folders": True,
-        "selected_exts": [".jpg", ".exe", 5, ".jpg", ".png"],
+        "selected_exts": [".jpg", "bad ext", 5, ".jpg", ".png", ""],
         "language": "fr",
         "sep_block": {"choice": "nope", "custom": "x"},
         "sep_range": {"choice": "sep_custom", "custom": "a/b*c"},
@@ -126,3 +126,33 @@ def test_serialize_has_expected_keys() -> None:
     data = serialize_settings(cfg, seps)
     assert data["sep_block"] == {"choice": "sep_custom", "custom": "@@"}
     assert data["selected_exts"] == [".jpg", ".heic", ".mov"]
+
+
+def test_legacy_settings_used_once_when_new_location_missing(tmp_path: Path) -> None:
+    legacy = tmp_path / "settings.json"
+    new = tmp_path / ".photo_fold" / "settings.json"
+    legacy.write_text(json.dumps({"source_dir": "D:/old", "language": "en"}), encoding="utf-8")
+    config = AppConfig()
+    seps = load_settings(new, config, legacy)
+    assert config.source_dir == "D:/old" and config.language == "en"
+    save_settings(new, config, seps)
+    assert new.exists()
+    legacy.write_text(json.dumps({"source_dir": "D:/changed"}), encoding="utf-8")
+    config2 = AppConfig()
+    load_settings(new, config2, legacy)
+    assert config2.source_dir == "D:/old"
+
+
+def test_save_creates_missing_folder(tmp_path: Path) -> None:
+    path = tmp_path / ".photo_fold" / "settings.json"
+    save_settings(path, AppConfig(), default_seps(AppConfig()))
+    assert path.exists()
+
+
+def test_extension_outside_known_list_is_restored(tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    config = AppConfig(selected_exts=[".jpg", ".xyz"])
+    save_settings(path, config, default_seps(config))
+    restored = AppConfig()
+    load_settings(path, restored)
+    assert restored.selected_exts == [".jpg", ".xyz"]

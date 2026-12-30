@@ -4,6 +4,7 @@ __pycache__/
 *.pyd
 .env
 logs/
+.photo_fold/
 dist/
 build/
 *.spec.bak

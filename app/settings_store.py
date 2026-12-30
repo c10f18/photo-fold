@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from app.config import AppConfig
-from app.core.exif_reader import SUPPORTED_EXTS
+from app.core.ext_groups import parse_exts
 
 
 SETTINGS_FILENAME = "settings.json"
@@ -130,7 +130,8 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
 
     exts = data.get("selected_exts")
     if isinstance(exts, list):
-        valid = [e for e in exts if isinstance(e, str) and e in SUPPORTED_EXTS]
+        # 형식이 맞는 확장자만 복원함 (지원 목록 밖 확장자도 시작 화면에서 쓸 수 있으므로 버리지 않음)
+        valid = [parsed[0] for e in exts if isinstance(e, str) and (parsed := parse_exts(e)) is not None]
         config.selected_exts = list(dict.fromkeys(valid))
 
     # 레벨과 날짜 형식은 서로 의존하므로 함께 검증함 (하나라도 틀리면 레벨 묶음 전체를 기본값으로 둠)
@@ -145,8 +146,10 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
     return _restore_seps(data, config)
 
 
-def load_settings(path: Path, config: AppConfig) -> dict[str, SepState]:
-    # 읽기 실패/손상 시 기본값 사용
+def load_settings(path: Path, config: AppConfig, legacy_path: Path | None = None) -> dict[str, SepState]:
+    # 읽기 실패/손상 시 기본값 사용. path가 없고 legacy_path(v1.1.0 위치)가 있으면 한 번 읽어서 초기값으로 씀
+    if not path.exists() and legacy_path is not None and legacy_path.exists():
+        path = legacy_path
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
@@ -155,8 +158,9 @@ def load_settings(path: Path, config: AppConfig) -> dict[str, SepState]:
 
 
 def save_settings(path: Path, config: AppConfig, seps: dict[str, SepState]) -> None:
-    # 쓰기 실패는 무시함
+    # 쓰기 실패는 무시함. 폴더가 없으면 생성함
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(serialize_settings(config, seps), ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass

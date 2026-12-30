@@ -1,16 +1,15 @@
 import sys
 from pathlib import Path
-from app.config import AppConfig
-from app.core.organizer import run_organize
+from app.core.organizer import ExecuteOptions, PlanHeader, execute_plan
+from app.core.plan import ExecutionPlan
 
 
 def test_frozen_exe_writes_log_next_to_exe(tmp_path: Path, monkeypatch) -> None:
-    # exe 실행 시 로그가 임시 압축 해제 경로가 아닌 exe 옆 logs/ 에 남는지 확인
-    (tmp_path / "source").mkdir()
+    # exe 실행 시 로그가 임시 압축 해제 경로가 아닌 exe 옆 .photo_fold/logs/ 에 남는지 확인
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "PhotoFold.exe"))
-    config = AppConfig(source_dir=str(tmp_path / "source"), target_dir=str(tmp_path / "target"))
+    header = PlanHeader(tmp_path / "source", tmp_path / "target", 1, ("yymmdd", "", ""), "_", "-", "복사")
 
-    result = run_organize(config, progress_cb=lambda *_: None, log_cb=lambda *_: None)
+    result = execute_plan(ExecutionPlan([], []), header, ExecuteOptions(False, True, False), lambda *_: None, lambda *_: None)
 
-    assert Path(result.log_path).parent == tmp_path / "logs"
+    assert Path(result.log_path).parent == tmp_path / ".photo_fold" / "logs"

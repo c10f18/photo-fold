@@ -5,12 +5,10 @@ import datetime
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
-from app.config import AppConfig, FolderEntry
-from app.core.paths import get_base_dir
-from app.core.date_utils import normalize_date, format_date_component
-from app.core.plan import ExecutionPlan, FolderKind, PlanModel, PlanSettings, Schedule, new_schedule_id
-from app.core.scanner import scan
-from app.i18n import t
+from app.config import FolderEntry
+from app.core.paths import get_data_dir
+from app.core.date_utils import normalize_date
+from app.core.plan import ExecutionPlan, FolderKind, Schedule, new_schedule_id
 
 
 @dataclass
@@ -54,85 +52,15 @@ def make_unique_path(target_dir: Path, filename: str) -> Path:
 
 
 def _parse_entry_dates(entry: FolderEntry) -> tuple[datetime.date | None, datetime.date | None]:
-    from app.core.date_utils import normalize_date as nd
-    s = nd(entry.start_date)
+    s = normalize_date(entry.start_date)
     if s is None:
         return None, None
-    e = nd(entry.end_date) if entry.end_date else s
+    e = normalize_date(entry.end_date) if entry.end_date else s
     if e is None:
         return None, None
     start = datetime.date.fromisoformat(s)
     end = datetime.date.fromisoformat(e)
     return start, end
-
-
-def _has_day_format(fmt: str) -> bool:
-    # 날짜 형식에 일(d) 컴포넌트 포함 여부 확인
-    return "d" in fmt
-
-
-def _format_event_folder_name(entry: FolderEntry, start: datetime.date, end: datetime.date, config: AppConfig) -> str:
-    # 이벤트 폴더명: 날짜범위(최하위레벨 포맷) + sep_block + folder_name
-    fmt_map = {1: config.date_fmt_l1, 2: config.date_fmt_l2, 3: config.date_fmt_l3}
-    deepest_fmt = fmt_map.get(config.folder_level, config.date_fmt_l1)
-    start_str = format_date_component(start, deepest_fmt)
-    if start == end:
-        date_prefix = start_str
-    else:
-        end_str = format_date_component(end, deepest_fmt)
-        date_prefix = f"{start_str}{config.sep_range}{end_str}"
-    if entry.folder_name:
-        return f"{date_prefix}{config.sep_block}{entry.folder_name}"
-    return date_prefix
-
-
-def build_target_path(shoot_date: datetime.date | None, config: AppConfig) -> Path:
-    target_root = Path(config.target_dir)
-    if shoot_date is None:
-        return target_root / "unknown"
-
-    # 최하위 레벨 날짜 형식에 일(day) 컴포넌트가 있을 때만 이벤트 폴더 적용
-    fmt_map = {1: config.date_fmt_l1, 2: config.date_fmt_l2, 3: config.date_fmt_l3}
-    deepest_fmt = fmt_map.get(config.folder_level, config.date_fmt_l1)
-    if _has_day_format(deepest_fmt):
-        for entry in config.folder_entries:
-            start, end = _parse_entry_dates(entry)
-            if start is None or end is None:
-                continue
-            if start <= shoot_date <= end:
-                # 이벤트 폴더는 최하위 날짜 레벨 대체
-                parent = _build_date_parent(shoot_date, config)
-                return parent / _format_event_folder_name(entry, start, end, config)
-
-    # 날짜 폴더 구성
-    return _build_date_folder(shoot_date, config)
-
-
-def _build_date_parent(shoot_date: datetime.date, config: AppConfig) -> Path:
-    # 이벤트 폴더의 부모 날짜 경로 구성 (최하위 레벨 제외)
-    target_root = Path(config.target_dir)
-    if config.folder_level == 1:
-        return target_root
-    if config.folder_level == 2:
-        l1 = format_date_component(shoot_date, config.date_fmt_l1)
-        return target_root / l1
-    # level 3
-    l1 = format_date_component(shoot_date, config.date_fmt_l1)
-    l2 = format_date_component(shoot_date, config.date_fmt_l2)
-    return target_root / l1 / l2
-
-
-def _build_date_folder(shoot_date: datetime.date, config: AppConfig) -> Path:
-    # 날짜 기반 폴더 경로 구성
-    target_root = Path(config.target_dir)
-    l1 = format_date_component(shoot_date, config.date_fmt_l1)
-    if config.folder_level == 1:
-        return target_root / l1
-    l2 = format_date_component(shoot_date, config.date_fmt_l2)
-    if config.folder_level == 2:
-        return target_root / l1 / l2
-    l3 = format_date_component(shoot_date, config.date_fmt_l3)
-    return target_root / l1 / l2 / l3
 
 
 def format_plan_log(plan: ExecutionPlan, header: PlanHeader) -> list[str]:
@@ -162,7 +90,7 @@ def execute_plan(
 ) -> OrganizerResult:
     # 계획에 적힌 대로만 복사/이동함 (실행 시점에 날짜를 다시 판정하지 않음)
     start_time = time.time()
-    log_dir = log_dir or get_base_dir() / "logs"
+    log_dir = log_dir or get_data_dir() / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     log_path = log_dir / f"{ts}.log"
@@ -233,25 +161,3 @@ def schedule_from_entry(entry: FolderEntry) -> Schedule | None:
     if start is None or end is None:
         return None
     return Schedule(new_schedule_id(), FolderKind.EVENT, entry.folder_name, start, end)
-
-
-def run_organize(
-    config: AppConfig,
-    progress_cb: Callable[[int, int], None],
-    log_cb: Callable[[str, bool], None],
-) -> OrganizerResult:
-    # 기존 설정 화면 호환 어댑터: 스캔 → 가상 분류 모델 구성 → 계획 실행 (편집 화면 도입 후 제거 예정)
-    source_dir = Path(config.source_dir)
-    target_dir = Path(config.target_dir)
-    records = scan(source_dir, frozenset(e.lower() for e in config.selected_exts))
-    fmts = (config.date_fmt_l1, config.date_fmt_l2, config.date_fmt_l3)
-    settings = PlanSettings(config.folder_level, fmts, config.sep_block, config.sep_range, t("folder_unclassified"))
-    model = PlanModel(records, settings, auto_month_folders=False)
-    for entry in config.folder_entries:
-        schedule = schedule_from_entry(entry)
-        if schedule is not None:
-            model.add_schedule(schedule)
-
-    options = ExecuteOptions(config.delete_source, config.overwrite_duplicates, config.keep_empty_folders)
-    header = PlanHeader(source_dir, target_dir, config.folder_level, fmts, config.sep_block, config.sep_range, "이동" if config.delete_source else "복사")
-    return execute_plan(model.to_execution_plan(target_dir), header, options, progress_cb, log_cb)
