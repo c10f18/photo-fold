@@ -16,12 +16,15 @@ from app.core.thumbnails import THUMB_LARGE, THUMB_SMALL, ThumbCache, ThumbnailL
 from app.i18n import t
 from app.settings_store import FMT_OPTS_BY_LEVEL, fit_formats
 from app.ui.drag_drop import DragController
+from app.ui.execute_dialog import ask_execute
 from app.ui.file_table import FileTable
 from app.ui.folder_tree import FolderTree
 from app.ui.icons import icon_button, icon_radio
 from app.ui.import_dialog import run_import_flow
 from app.ui.photo_view import PhotoRow, PhotoViewBase
 from app.ui.schedule_list import ScheduleList
+from app.ui.language_button import language_button
+from app.ui.settings_bar import SettingsBar
 from app.ui.thumb_grid import ThumbGrid
 from app.ui.tooltip import Tooltip
 
@@ -34,8 +37,9 @@ _VIEW_MODES = (("details", "editor_view_details"), ("small", "editor_view_small"
 
 class EditorScreen(tk.Frame):
     # 가상 분류 편집 화면. 모델 변경은 모두 EditorSession을 거치고, 화면은 _refresh()로 모델에서 다시 그림
-    def __init__(self, parent: tk.Widget, config: AppConfig, session: EditorSession, on_execute: Callable[[ExecutionPlan, PlanHeader, ExecuteOptions], None], on_back: Callable[[], None]) -> None:
+    def __init__(self, parent: tk.Widget, config: AppConfig, session: EditorSession, on_execute: Callable[[ExecutionPlan, PlanHeader, ExecuteOptions], None], on_back: Callable[[], None], on_language: Callable[[str], None]) -> None:
         super().__init__(parent)
+        self._on_language = on_language
         self._config = config
         self._session = session
         self._on_execute = on_execute
@@ -56,6 +60,10 @@ class EditorScreen(tk.Frame):
         self._refresh()
         self._watcher = ChangeWatcher(self._root, session.detect_changes, self._on_check_result)
         self._watcher.start()
+
+    @property
+    def session(self) -> EditorSession:
+        return self._session
 
     def _post(self, fn: Callable[[], None]) -> None:
         # 백그라운드 스레드 → UI 스레드 (기존 화면과 같은 after 방식, 창이 닫힌 뒤에는 무시)
@@ -92,28 +100,51 @@ class EditorScreen(tk.Frame):
         self._build_status_bar()
 
     def _build_settings_block(self) -> None:
-        # 1블록: 이전 단계 / 레벨·날짜 형식 / 캘린더 가져오기 (상위 설정)
-        bar = ttk.Frame(self, padding=(10, 8))
-        bar.grid(row=0, column=0, sticky="ew")
-        back = tk.Button(bar, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
+        # 1블록: 이전 단계 / 레벨·날짜 형식 / 폴더명 구분자 / 캘린더 가져오기·언어. 너비가 모자라면 구분자만 둘째 줄로 내림
+        block = ttk.Frame(self, padding=(10, 8))
+        block.grid(row=0, column=0, sticky="ew")
+        block.columnconfigure(1, weight=1)
+        left = ttk.Frame(block)
+        left.grid(row=0, column=0)
+        right = ttk.Frame(block)
+        right.grid(row=0, column=2)
+        self._settings_bar = SettingsBar(block, lambda: self._session.model.state.settings, self._apply_settings)
+        self._top_parts = (block, left, right)
+        block.bind("<Configure>", lambda e: self._place_settings_bar())
+        back = tk.Button(left, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
         back.pack(side="left", padx=(0, 14))
 
-        tk.Label(bar, text=t("editor_level")).pack(side="left", padx=(0, 4))
+        tk.Label(left, text=t("editor_level")).pack(side="left", padx=(0, 4))
         self._level_var = tk.IntVar()
         for v in (1, 2, 3):
-            ttk.Radiobutton(bar, text=str(v), variable=self._level_var, value=v, command=self._on_level_change).pack(side="left", padx=2)
+            ttk.Radiobutton(left, text=str(v), variable=self._level_var, value=v, command=self._on_level_change).pack(side="left", padx=2)
         self._fmt_vars = [tk.StringVar(), tk.StringVar(), tk.StringVar()]
         self._fmt_combos: list[ttk.Combobox] = []
         for i, var in enumerate(self._fmt_vars):
-            combo = ttk.Combobox(bar, textvariable=var, state="readonly", width=10)
+            combo = ttk.Combobox(left, textvariable=var, state="readonly", width=10)
             combo.bind("<<ComboboxSelected>>", lambda e: self._on_fmt_change())
             combo.pack(side="left", padx=(6 if i == 0 else 2, 0))
             self._fmt_combos.append(combo)
 
-        help_btn = ttk.Button(bar, text="?", width=2, command=self._open_import_help)
+        language_button(right, self._config.language, self._on_language).pack(side="right", padx=(6, 0))
+        help_btn = ttk.Button(right, text="?", width=2, command=self._open_import_help)
         help_btn.pack(side="right")
         Tooltip(help_btn, t("editor_import_help"))
-        ttk.Button(bar, text=t("editor_import"), command=self._import_calendar).pack(side="right", padx=(0, 4))
+        ttk.Button(right, text=t("editor_import"), command=self._import_calendar).pack(side="right", padx=(0, 4))
+        self._settings_row2: bool | None = None
+
+    def _place_settings_bar(self) -> None:
+        # 한 줄에 다 들어가면 날짜 형식 옆에, 아니면 둘째 줄에 둠 (필요 너비 기준이라 배치가 바뀌어도 되돌아가며 흔들리지 않음)
+        block, left, right = self._top_parts
+        need = left.winfo_reqwidth() + self._settings_bar.winfo_reqwidth() + right.winfo_reqwidth() + 40
+        row2 = block.winfo_width() < need
+        if row2 == self._settings_row2:
+            return
+        self._settings_row2 = row2
+        if row2:
+            self._settings_bar.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        else:
+            self._settings_bar.grid(row=0, column=1, sticky="w", padx=(14, 0))
 
     def _build_toolbar(self) -> None:
         # 2블록 상단: 편집 도구 (되돌리기/다시 실행은 아이콘만)
@@ -175,6 +206,7 @@ class EditorScreen(tk.Frame):
     def _sync_controls(self) -> None:
         # 모델의 레벨/형식을 상단 바 컨트롤에 반영 (되돌리기 후에도 호출)
         settings = self._session.model.state.settings
+        self._settings_bar.refresh()
         self._syncing = True
         self._level_var.set(settings.level)
         opts = FMT_OPTS_BY_LEVEL[settings.level]
@@ -544,11 +576,13 @@ class EditorScreen(tk.Frame):
         self._run_btn.config(state="normal")
 
     def _start_execute(self) -> None:
-        if self._session.options.delete_source and not messagebox.askyesno(t("confirm_delete_title"), t("confirm_delete_msg"), parent=self):
+        session = self._session
+        picked = ask_execute(self, session.source_dir, str(session.target_dir) if str(session.target_dir) != "." else "", session.options, session.summary())
+        if picked is None or (picked[1].delete_source and not messagebox.askyesno(t("confirm_delete_title"), t("confirm_delete_msg"), parent=self)):
             self._finish_execute_check()
             return
         self._watcher.stop()
-        plan, header, options = self._session.to_execution()
+        plan, header, options = session.to_execution(*picked)
         self._on_execute(plan, header, options)
 
     def confirm_leave(self) -> bool:

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 from app.core.exif_reader import DateSource, ShotDate, detect_shoot_date
-from app.core.duplicate_handler import pick_date_owner
 
 
 class ScanCancelled(Exception):
@@ -98,24 +97,3 @@ def diff_listing(prev: dict[Path, FileStamp], cur: dict[Path, FileStamp]) -> Sca
     removed = sorted(p for p in prev if p not in cur)
     modified = sorted(p for p in cur if p in prev and cur[p] != prev[p])
     return ScanDiff(added, removed, modified)
-
-
-def effective_dates(
-    records: list[PhotoRecord],
-    group_duplicates: bool,
-    tolerance_days: int,
-) -> dict[Path, ShotDate]:
-    # 중복 파일명 그루핑을 적용한 최종 촬영일 (같은 폴더의 원본만 대상, 날짜 출처도 원본을 따름)
-    own = {r.path: r.own for r in records}
-    if not group_duplicates:
-        return dict(own)
-
-    by_dir: dict[Path, dict[str, Path]] = {}
-    for path in own:
-        by_dir.setdefault(path.parent, {})[path.name] = path
-
-    result: dict[Path, ShotDate] = {}
-    for path, shot in own.items():
-        owner = pick_date_owner(path, by_dir[path.parent], lambda p: own[p].date, tolerance_days)
-        result[path] = shot if owner == path else own[owner]
-    return result

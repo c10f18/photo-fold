@@ -4,7 +4,7 @@ from pathlib import Path
 from app.config import AppConfig
 from app.core.history import History
 from app.core.organizer import ExecuteOptions, PlanHeader, schedule_from_entry
-from app.core.plan import ExecutionPlan, ModelState, PlanModel, PlanSettings, Schedule
+from app.core.plan import ExecutionPlan, FolderNode, ModelState, PlanModel, PlanSettings, Schedule, UNCLASSIFIED_ID
 from app.i18n import t
 from app.core.scanner import FileStamp, PhotoRecord, ScanDiff, diff_listing, list_files, read_records
 
@@ -33,8 +33,6 @@ class EditorSession:
         records: list[PhotoRecord],
         settings: PlanSettings,
         options: ExecuteOptions,
-        group_duplicates: bool = True,
-        tolerance_days: int = 7,
         schedules: tuple[Schedule, ...] = (),
     ) -> None:
         self.source_dir = source_dir
@@ -42,7 +40,7 @@ class EditorSession:
         self.exts = exts
         self.listing = listing
         self.options = options
-        self.model = PlanModel(records, settings, group_duplicates, tolerance_days, auto_month_folders=False, auto_day_folders=True)
+        self.model = PlanModel(records, settings, auto_month_folders=False, auto_day_folders=True)
         for schedule in schedules:
             self.model.add_schedule(schedule)
         self.history: History[ModelState] = History()
@@ -55,7 +53,7 @@ class EditorSession:
         options = ExecuteOptions(config.delete_source, config.overwrite_duplicates, config.keep_empty_folders)
         schedules = tuple(sch for sch in (schedule_from_entry(e) for e in config.folder_entries) if sch is not None)
         exts = frozenset(e.lower() for e in config.selected_exts)
-        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, config.group_duplicates, config.dup_date_tolerance, schedules)
+        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, schedules)
 
     # --- 변경 (모두 되돌리기 1단계로 기록) ---
     def _commit(self, mutate) -> None:
@@ -144,7 +142,30 @@ class EditorSession:
         self.listing = check.listing
 
     # --- 실행 ---
-    def to_execution(self) -> tuple[ExecutionPlan, PlanHeader, ExecuteOptions]:
+    def summary(self) -> tuple[int, int, int]:
+        # 실행 확인용 요약: (사진 수, 사진이 들어갈 폴더 수, 미분류 사진 수)
+        folders = 0
+        unclassified = 0
+
+        def walk(node: FolderNode) -> None:
+            nonlocal folders, unclassified
+            if node.droppable and node.photos:
+                if node.id == UNCLASSIFIED_ID:
+                    unclassified = len(node.photos)
+                else:
+                    folders += 1
+            for child in node.children:
+                walk(child)
+
+        walk(self.model.build_tree())
+        return len(self.model.photos), folders, unclassified
+
+    def to_execution(self, target_dir: Path | None = None, options: ExecuteOptions | None = None) -> tuple[ExecutionPlan, PlanHeader, ExecuteOptions]:
+        # 실행 직전에 고른 타겟 폴더/옵션이 있으면 세션에 반영함
+        if target_dir is not None:
+            self.target_dir = target_dir
+        if options is not None:
+            self.options = options
         settings = self.model.state.settings
         mode = "이동" if self.options.delete_source else "복사"
         header = PlanHeader(self.source_dir, self.target_dir, settings.level, settings.date_fmts, settings.sep_block, settings.sep_range, mode)

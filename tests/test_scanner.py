@@ -5,7 +5,7 @@ import pytest
 from pathlib import Path
 from app.core.exif_reader import DateSource, ShotDate
 from app.core.scanner import (
-    FileStamp, PhotoRecord, ScanCancelled, diff_listing, effective_dates, list_files, read_records, scan,
+    FileStamp, PhotoRecord, ScanCancelled, diff_listing, list_files, read_records, scan,
 )
 
 EXTS = frozenset({".jpg", ".png"})
@@ -97,35 +97,3 @@ def test_list_files_detects_modification(tmp_path: Path) -> None:
     f.write_bytes(b"22")
     os.utime(f, ns=(f.stat().st_atime_ns, f.stat().st_mtime_ns + 5_000_000_000))
     assert diff_listing(first, list_files(tmp_path, EXTS)).modified == [f]
-
-
-D1, D2, D20 = datetime.date(2026, 1, 1), datetime.date(2026, 1, 3), datetime.date(2026, 1, 20)
-
-
-def test_duplicate_follows_original_date_and_source(tmp_path: Path) -> None:
-    orig, copy = tmp_path / "a.jpg", tmp_path / "a(1).jpg"
-    recs = [_rec(orig, D1, DateSource.EXIF), _rec(copy, D2, DateSource.CTIME)]
-    eff = effective_dates(recs, True, 7)
-    assert eff[copy] == ShotDate(D1, DateSource.EXIF)
-    assert eff[orig] == ShotDate(D1, DateSource.EXIF)
-
-
-def test_duplicate_over_tolerance_or_reversed_stays_independent(tmp_path: Path) -> None:
-    orig, far, early = tmp_path / "a.jpg", tmp_path / "a(1).jpg", tmp_path / "a(2).jpg"
-    recs = [_rec(orig, D2), _rec(far, D20), _rec(early, D1)]
-    eff = effective_dates(recs, True, 7)
-    assert eff[far].date == D20
-    assert eff[early].date == D1   # 사본이 원본보다 오래됨
-
-
-def test_duplicate_requires_original_in_same_folder(tmp_path: Path) -> None:
-    orig = tmp_path / "x" / "a.jpg"
-    copy = tmp_path / "y" / "a(1).jpg"
-    eff = effective_dates([_rec(orig, D1), _rec(copy, D2)], True, 7)
-    assert eff[copy].date == D2
-
-
-def test_grouping_off_keeps_own_dates(tmp_path: Path) -> None:
-    orig, copy = tmp_path / "a.jpg", tmp_path / "a(1).jpg"
-    eff = effective_dates([_rec(orig, D1), _rec(copy, D2)], False, 7)
-    assert eff[copy].date == D2

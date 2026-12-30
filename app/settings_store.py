@@ -38,7 +38,6 @@ def fit_formats(level: int, fmts: tuple[str, str, str]) -> tuple[str, str, str]:
     opts = FMT_OPTS_BY_LEVEL[level]
     fitted = tuple((f if f in opts[i] else opts[i][0]) if opts[i] else "" for i, f in enumerate(fmts))
     return fitted  # type: ignore[return-value]
-_MAX_TOLERANCE = 999
 
 
 @dataclass
@@ -85,8 +84,6 @@ def serialize_settings(config: AppConfig, seps: dict[str, SepState]) -> dict[str
         "date_fmt_l1": config.date_fmt_l1,
         "date_fmt_l2": config.date_fmt_l2,
         "date_fmt_l3": config.date_fmt_l3,
-        "group_duplicates": config.group_duplicates,
-        "dup_date_tolerance": config.dup_date_tolerance,
         "keep_empty_folders": config.keep_empty_folders,
         "selected_exts": list(config.selected_exts),
         "language": config.language,
@@ -124,13 +121,10 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
     for key in ("source_dir", "target_dir"):
         if isinstance(data.get(key), str):
             setattr(config, key, data[key])
-    for key in ("overwrite_duplicates", "group_duplicates", "keep_empty_folders"):
+    for key in ("overwrite_duplicates", "keep_empty_folders"):
         if isinstance(data.get(key), bool):
             setattr(config, key, data[key])
 
-    tol = data.get("dup_date_tolerance")
-    if _is_int(tol) and 1 <= tol <= _MAX_TOLERANCE:
-        config.dup_date_tolerance = tol
     if data.get("language") in _LANGUAGES:
         config.language = data["language"]
 

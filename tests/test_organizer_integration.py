@@ -1,12 +1,11 @@
 """
 organizer 통합 테스트 - tests/testData/ 기반
 테스트 시나리오:
-    1. test_full_with_events       - 이벤트 설정, 중복 그루핑 ON, tolerance=7
-    2. test_no_group_duplicates    - 중복 그루핑 OFF → 각자 날짜 폴더
-    3. test_tolerance_boundary     - tolerance=6 시 7일 경계값 파일이 독립 분류
+    1. test_full_with_events       - 이벤트 설정 전체 통합
+    2. test_duplicate_names_own_date - 이름이 겹치는 사본도 각자 날짜 폴더
     4. test_ctime_fallback         - EXIF/파일명 날짜 없는 파일이 미분류 폴더로
     5. test_event_range_coverage   - 이벤트 범위 내 모든 파일이 이벤트 폴더로
-    6. test_reverse_dup_independent- 역순 중복(원본이 더 최신)이 독립 분류
+    6. test_reverse_dup_independent- 원본이 더 최신인 사본도 독립 분류
     7. test_no_events              - 이벤트 없을 때 일반 날짜 폴더로 분류
 """
 import json
@@ -32,7 +31,7 @@ def _load_manifest() -> dict:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def _make_config(tmp_path: Path, group_duplicates: bool = True, tolerance: int = 7, with_events: bool = True) -> AppConfig:
+def _make_config(tmp_path: Path, with_events: bool = True) -> AppConfig:
     manifest = _load_manifest()
     entries = []
     if with_events:
@@ -48,8 +47,6 @@ def _make_config(tmp_path: Path, group_duplicates: bool = True, tolerance: int =
         sep_text="_",
         folder_level=1,
         date_fmt_l1="yymmdd",
-        group_duplicates=group_duplicates,
-        dup_date_tolerance=tolerance,
         keep_empty_folders=False,
         selected_exts=_ALL_EXTS,
         folder_entries=entries,
@@ -65,26 +62,26 @@ def _assert_file_in(target_root: Path, folder: str, filename: str) -> None:
     assert expected.exists(), f"{filename} 이 {folder}/ 에 없음 (경로: {expected})"
 
 
-# ─── 1. 전체 통합 테스트: 이벤트+그루핑 ON ───────────────────────────────────
+# ─── 1. 전체 통합 테스트: 이벤트 포함 ───────────────────────────────────
 
 def test_full_with_events(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=True, tolerance=7, with_events=True)
+    config = _make_config(tmp_path, with_events=True)
     _run(config)
 
     manifest = _load_manifest()
 
     for f in manifest["files"]:
-        expected = f["expected_folder"]
+        expected = f.get("expected_folder_no_group", f["expected_folder"])   # 사본도 자기 날짜를 따름
         if f["category"] == "no_exif_ctime":
             # 날짜를 알 수 없는 파일(ctime 추정)은 미분류 폴더로 감
             expected = UNCLASSIFIED
         _assert_file_in(tmp_path, expected, f["name"])
 
 
-# ─── 2. 중복 그루핑 OFF → 각자 날짜 폴더 ────────────────────────────────────
+# ─── 2. 이름이 겹치는 사본도 각자 날짜 폴더 ────────────────────────────────────
 
-def test_no_group_duplicates(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=False)
+def test_duplicate_names_own_date(tmp_path: Path) -> None:
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     dup_specs = [s for s in FILE_SPECS if s["cat"] in ("dup_close", "dup_far", "dup_reverse") and "expected_ng" in s]
@@ -92,29 +89,10 @@ def test_no_group_duplicates(tmp_path: Path) -> None:
         _assert_file_in(tmp_path, s["expected_ng"], s["name"])
 
 
-# ─── 3. tolerance 경계값 테스트 (tolerance=6 시 7일 파일 독립 분류) ───────────
-
-def test_tolerance_boundary(tmp_path: Path) -> None:
-    # tolerance=6 이면 7일 차이 파일(dup_close_c(1), dup_close_f(2))이 독립 분류됨
-    config = _make_config(tmp_path, group_duplicates=True, tolerance=6, with_events=False)
-    _run(config)
-
-    # 7일 차이 → tolerance=6 초과 → 자신의 날짜 폴더
-    _assert_file_in(tmp_path, "250908", "dup_close_c(1).jpg")   # 2025-09-08 독립
-    _assert_file_in(tmp_path, "260317", "dup_close_f(2).jpg")   # 2026-03-17 독립
-
-    # 6일 차이 → tolerance=6 이내 → 원본 날짜 폴더
-    _assert_file_in(tmp_path, "260110", "dup_close_a(2).jpg")   # 2026-01-16, base=260110, 6일
-    _assert_file_in(tmp_path, "251020", "dup_close_d(2).jpg")   # 2025-10-26, base=251020, 6일
-
-    # 8일 차이 → 독립 (tolerance 상관 없이)
-    _assert_file_in(tmp_path, "250809", "dup_far_e(1).jpg")
-
-
 # ─── 4. st_ctime 폴백 테스트 ─────────────────────────────────────────────────
 
 def test_ctime_fallback(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=False)
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     ctime_files = ["no_date_photo_001.jpg", "no_date_photo_002.jpg",
@@ -130,7 +108,7 @@ def test_ctime_fallback(tmp_path: Path) -> None:
 # ─── 5. 이벤트 범위 내 파일 전부 이벤트 폴더로 ─────────────────────────────
 
 def test_event_range_coverage(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=True)
+    config = _make_config(tmp_path, with_events=True)
     _run(config)
 
     # 일본여행 범위 (2026-01-01 ~ 2026-01-04) 파일
@@ -157,7 +135,7 @@ def test_event_range_coverage(tmp_path: Path) -> None:
 # ─── 6. 역순 중복 독립 분류 ─────────────────────────────────────────────────
 
 def test_reverse_dup_independent(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=True, tolerance=7, with_events=False)
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     # 원본이 사본보다 최신 → 사본은 자신의 날짜 폴더
@@ -172,7 +150,7 @@ def test_reverse_dup_independent(tmp_path: Path) -> None:
 # ─── 7. 이벤트 없이 실행 시 일반 날짜 폴더 ──────────────────────────────────
 
 def test_no_events(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=False)
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     # 이벤트 설정 없으면 모두 날짜 폴더로 분류
@@ -188,7 +166,7 @@ def test_no_events(tmp_path: Path) -> None:
 # ─── 8. 다양한 확장자 파일 처리 확인 ────────────────────────────────────────
 
 def test_various_extensions(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=False)
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     ext_checks = [
@@ -208,7 +186,7 @@ def test_various_extensions(tmp_path: Path) -> None:
 # ─── 9. 파일명 날짜 패턴 추출 확인 ──────────────────────────────────────────
 
 def test_filename_date_extraction(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=False, with_events=False)
+    config = _make_config(tmp_path, with_events=False)
     _run(config)
 
     fname_checks = [
@@ -224,7 +202,7 @@ def test_filename_date_extraction(tmp_path: Path) -> None:
 # ─── 10. total/success 카운트 확인 ───────────────────────────────────────────
 
 def test_result_counts(tmp_path: Path) -> None:
-    config = _make_config(tmp_path, group_duplicates=True, tolerance=7, with_events=True)
+    config = _make_config(tmp_path, with_events=True)
     result = run_organize(config, progress_cb=lambda *_: None, log_cb=lambda *_: None)
 
     assert result.total == 100

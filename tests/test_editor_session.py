@@ -162,3 +162,21 @@ def test_delete_several_schedules_is_one_undo_step(tmp_path: Path) -> None:
     assert {"e1", "e2"} <= {x.id for x in s.model.state.schedules}
     s.delete_schedules([])      # 대상이 없으면 되돌리기 기록을 만들지 않음
     assert s.undo() is True     # 직전 add_schedule 되돌리기만 남아 있음
+
+
+def test_to_execution_applies_target_and_options_chosen_at_run_time(tmp_path: Path) -> None:
+    write(tmp_path / "a.jpg")
+    s = make_session(tmp_path)
+    chosen = tmp_path.parent / "elsewhere"
+    plan, header, options = s.to_execution(chosen, ExecuteOptions(True, False, True))
+    assert header.target_dir == chosen and header.mode == "이동"
+    assert options == ExecuteOptions(True, False, True) and s.target_dir == chosen
+    assert all(chosen in item.dest_dir.parents or item.dest_dir == chosen for item in plan.items)
+
+
+def test_summary_counts_photos_folders_and_unclassified(tmp_path: Path) -> None:
+    write(tmp_path / "a.jpg")
+    write(tmp_path / "b.jpg")
+    s = make_session(tmp_path)
+    photos, folders, unclassified = s.summary()
+    assert photos == 2 and folders + unclassified >= 1 and unclassified <= photos
