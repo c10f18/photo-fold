@@ -13,7 +13,9 @@ import datetime
 import pytest
 from pathlib import Path
 from app.config import AppConfig, FolderEntry
-from app.core.organizer import run_organize
+from app.core.editor_session import EditorSession
+from app.core.organizer import OrganizerResult, execute_plan
+from app.core.scanner import scan
 from app.i18n import t
 from tests.generate_testdata import TESTDATA_DIR, MANIFEST_PATH, FILE_SPECS
 
@@ -53,8 +55,11 @@ def _make_config(tmp_path: Path, with_events: bool = True) -> AppConfig:
     )
 
 
-def _run(config: AppConfig) -> None:
-    run_organize(config, progress_cb=lambda *_: None, log_cb=lambda *_: None)
+def _run(config: AppConfig) -> OrganizerResult:
+    # 스캔 → 편집 세션(가상 분류) → 계획 실행. 앱의 실행 흐름과 같은 경로
+    records = scan(Path(config.source_dir), frozenset(e.lower() for e in config.selected_exts))
+    plan, header, options = EditorSession.from_config(config, {}, records).to_execution()
+    return execute_plan(plan, header, options, lambda *_: None, lambda *_: None, Path(config.target_dir).parent / "logs")
 
 
 def _assert_file_in(target_root: Path, folder: str, filename: str) -> None:
@@ -203,7 +208,7 @@ def test_filename_date_extraction(tmp_path: Path) -> None:
 
 def test_result_counts(tmp_path: Path) -> None:
     config = _make_config(tmp_path, with_events=True)
-    result = run_organize(config, progress_cb=lambda *_: None, log_cb=lambda *_: None)
+    result = _run(config)
 
     assert result.total == 100
     assert result.success == 100
