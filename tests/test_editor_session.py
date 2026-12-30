@@ -149,3 +149,16 @@ def test_fit_formats_keeps_valid_and_fixes_invalid_per_level() -> None:
     assert fit_formats(2, ("yymmdd", "", "")) == ("yyyy", "mm", "")       # 1레벨 형식은 2레벨 목록에 없어 첫 값으로
     assert fit_formats(2, ("yyyymm", "dd", "")) == ("yyyymm", "dd", "")   # 유효한 값은 유지
     assert fit_formats(3, ("yy", "m", "d")) == ("yy", "m", "d")
+
+
+def test_delete_several_schedules_is_one_undo_step(tmp_path: Path) -> None:
+    write(tmp_path / "a.jpg")
+    s = make_session(tmp_path)
+    s.add_schedule(event("e1", D(2026, 1, 1), D(2026, 1, 2)))
+    s.add_schedule(event("e2", D(2026, 2, 1), D(2026, 2, 2)))
+    s.delete_schedules(["e1", "e2"])
+    assert not any(x.id in ("e1", "e2") for x in s.model.state.schedules)
+    s.undo()
+    assert {"e1", "e2"} <= {x.id for x in s.model.state.schedules}
+    s.delete_schedules([])      # 대상이 없으면 되돌리기 기록을 만들지 않음
+    assert s.undo() is True     # 직전 add_schedule 되돌리기만 남아 있음

@@ -42,7 +42,7 @@ class EditorSession:
         self.exts = exts
         self.listing = listing
         self.options = options
-        self.model = PlanModel(records, settings, group_duplicates, tolerance_days)
+        self.model = PlanModel(records, settings, group_duplicates, tolerance_days, auto_month_folders=False, auto_day_folders=True)
         for schedule in schedules:
             self.model.add_schedule(schedule)
         self.history: History[ModelState] = History()
@@ -71,6 +71,14 @@ class EditorSession:
 
     def delete_schedule(self, schedule_id: str) -> None:
         self._commit(lambda: self.model.delete_schedule(schedule_id))
+
+    def delete_schedules(self, schedule_ids: list[str]) -> None:
+        # 여러 행 삭제를 되돌리기 1단계로 처리
+        def apply() -> None:
+            for sid in schedule_ids:
+                self.model.delete_schedule(sid)
+        if schedule_ids:
+            self._commit(apply)
 
     def move_photos(self, paths: list[Path], target_id: str) -> None:
         self._commit(lambda: self.model.move_photos(paths, target_id))

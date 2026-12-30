@@ -223,3 +223,48 @@ def test_ensure_month_schedules_is_idempotent() -> None:
     m = PlanModel([rec("a.jpg", D(2026, 9, 3))], DAY)
     again = ensure_month_schedules(m.state, [D(2026, 9, 3)])
     assert again == m.state
+
+
+def test_day_schedules_are_created_per_photo_date_with_same_folder_name() -> None:
+    plain = PlanModel([rec("a.jpg", D(2026, 9, 3)), rec("b.jpg", D(2026, 9, 3)), rec("c.jpg", D(2026, 9, 5))], DAY)
+    auto = PlanModel([rec("a.jpg", D(2026, 9, 3)), rec("b.jpg", D(2026, 9, 3)), rec("c.jpg", D(2026, 9, 5))], DAY, auto_day_folders=True)
+    days = [s for s in auto.state.schedules if s.id.startswith("day:")]
+    assert [s.start for s in days] == [D(2026, 9, 3), D(2026, 9, 5)] and all(s.name == "" and s.start == s.end for s in days)
+    # 자동 생성된 하루 일정은 날짜 폴더와 같은 경로로 배치됨
+    assert all(parts_of(auto, n) == parts_of(plain, n) for n in ("a.jpg", "b.jpg", "c.jpg"))
+
+
+def test_named_event_wins_over_day_placeholder_and_no_overlap_warning() -> None:
+    m = PlanModel([rec("a.jpg", D(2026, 9, 3))], DAY, auto_day_folders=True)
+    trip = event("t", D(2026, 9, 1), D(2026, 9, 5))
+    m.add_schedule(trip)
+    assert folder_of(m, "a.jpg") == "t"
+    assert overlap_warnings(m.state.schedules) == {}
+
+
+def test_naming_a_day_placeholder_renames_folder_and_deleted_day_is_not_recreated() -> None:
+    m = PlanModel([rec("a.jpg", D(2026, 9, 3))], DAY, auto_day_folders=True)
+    day = next(s for s in m.state.schedules if s.id.startswith("day:"))
+    m.update_schedule(Schedule(day.id, FolderKind.EVENT, "생일", day.start, day.end))
+    assert parts_of(m, "a.jpg") == ("260903_생일",)
+    m.delete_schedule(day.id)
+    m._ensure_months()
+    assert not any(s.id.startswith("day:") for s in m.state.schedules)
+    assert folder_of(m, "a.jpg").startswith("date:")   # 지운 뒤에는 자동 날짜 폴더로 돌아감
+
+
+def test_month_folder_prefix_follows_level_and_sorts_before_days() -> None:
+    recs = [rec("a.jpg", D(2026, 9, 3)), rec("b.jpg", D(2026, 10, 3))]
+    for settings, expected in ((DAY, ("260900_9월 일상",)), (PlanSettings(2, ("yyyy", "mmdd", ""), "_", "-", "미분류"), ("2026", "0900_9월 일상")), (PlanSettings(3, ("yyyy", "mm", "dd"), "_", "-", "미분류"), ("2026", "09", "00_9월 일상"))):
+        m = PlanModel(recs, settings, auto_month_folders=False)
+        m.add_schedule(Schedule("m9", FolderKind.MONTH, "9월 일상", month=D(2026, 9, 1)))
+        parts = {n.id: n.parts for n in _leaves(m.build_tree())}
+        assert parts["m9"] == expected
+        siblings = [c.label for n in _leaves(m.build_tree()) if "m9" in [x.id for x in n.children] for c in n.children]
+        assert siblings[0] == expected[-1]   # 월 폴더가 그 달의 일 폴더보다 위에 정렬됨
+
+
+def test_month_folders_are_not_auto_created_but_photo_months_listed() -> None:
+    m = PlanModel([rec("a.jpg", D(2026, 9, 3)), rec("b.jpg", D(2026, 10, 3)), rec("c.jpg", D(2026, 10, 9), DateSource.CTIME)], DAY, auto_month_folders=False)
+    assert m.state.schedules == ()
+    assert m.photo_months() == [D(2026, 9, 1), D(2026, 10, 1)]
