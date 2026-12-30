@@ -21,8 +21,6 @@ class AppConfig:
     date_fmt_l1: str = "yymmdd"
     date_fmt_l2: str = ""
     date_fmt_l3: str = ""
-    group_duplicates: bool = True
-    dup_date_tolerance: int = 7
     keep_empty_folders: bool = False
     selected_exts: list[str] = field(default_factory=lambda: [".jpg", ".jpeg", ".png", ".mp4"])
     language: str = "ko"

@@ -246,7 +246,7 @@ def run_organize(
     records = scan(source_dir, frozenset(e.lower() for e in config.selected_exts))
     fmts = (config.date_fmt_l1, config.date_fmt_l2, config.date_fmt_l3)
     settings = PlanSettings(config.folder_level, fmts, config.sep_block, config.sep_range, t("folder_unclassified"))
-    model = PlanModel(records, settings, config.group_duplicates, config.dup_date_tolerance, auto_month_folders=False)
+    model = PlanModel(records, settings, auto_month_folders=False)
     for entry in config.folder_entries:
         schedule = schedule_from_entry(entry)
         if schedule is not None:

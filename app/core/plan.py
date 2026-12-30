@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Callable
 from app.core.date_utils import format_date_component
 from app.core.exif_reader import DateSource, ShotDate
-from app.core.scanner import PhotoRecord, ScanDiff, effective_dates
+from app.core.scanner import PhotoRecord, ScanDiff
 
 UNCLASSIFIED_ID = "unclassified"
 _DATE_PREFIX = "date:"
@@ -208,11 +208,9 @@ def ensure_day_schedules(state: ModelState, dates: list[datetime.date]) -> Model
 
 
 class PlanModel:
-    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, group_duplicates: bool = True, tolerance_days: int = 7, auto_month_folders: bool = True, auto_day_folders: bool = False) -> None:
+    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, auto_month_folders: bool = True, auto_day_folders: bool = False) -> None:
         self.photos: dict[Path, PhotoRecord] = {r.path: r for r in records}
         self.new_paths: set[Path] = set()
-        self._group = group_duplicates
-        self._tolerance = tolerance_days
         self._auto_month = auto_month_folders
         self._auto_day = auto_day_folders
         self.dates: dict[Path, ShotDate] = {}
@@ -222,7 +220,7 @@ class PlanModel:
 
     # --- 날짜/스냅샷 ---
     def _refresh_dates(self) -> None:
-        self.dates = effective_dates(list(self.photos.values()), self._group, self._tolerance)
+        self.dates = {p: r.own for p, r in self.photos.items()}
 
     def _ensure_months(self) -> None:
         if self._auto_month:

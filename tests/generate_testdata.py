@@ -7,7 +7,7 @@ tests/testData/ 에 테스트용 더미 파일 100개 생성 및 manifest.json �
 
 생성 파일 구성:
     A. 일반 EXIF JPEG/TIFF          (22개) - EXIF DateTimeOriginal 포함
-    B. 중복 - 날짜 근접 7일 이내     (15개) - group_duplicates 시 원본 날짜로 통합
+    B. 중복 - 날짜 근접 7일 이내     (15개) - 사본도 자기 날짜를 따름
     C. 중복 - 날짜 초과 7일 초과     (10개) - tolerance 초과로 독립 분류
     D. 중복 - 역순 원본이 더 최신     (6개)  - 원본 > 사본 날짜 → 독립 분류
     E. EXIF 없음, 파일명 날짜 패턴   (10개) - 2순위: 파일명 날짜 추출

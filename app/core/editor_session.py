@@ -33,8 +33,6 @@ class EditorSession:
         records: list[PhotoRecord],
         settings: PlanSettings,
         options: ExecuteOptions,
-        group_duplicates: bool = True,
-        tolerance_days: int = 7,
         schedules: tuple[Schedule, ...] = (),
     ) -> None:
         self.source_dir = source_dir
@@ -42,7 +40,7 @@ class EditorSession:
         self.exts = exts
         self.listing = listing
         self.options = options
-        self.model = PlanModel(records, settings, group_duplicates, tolerance_days, auto_month_folders=False, auto_day_folders=True)
+        self.model = PlanModel(records, settings, auto_month_folders=False, auto_day_folders=True)
         for schedule in schedules:
             self.model.add_schedule(schedule)
         self.history: History[ModelState] = History()
@@ -55,7 +53,7 @@ class EditorSession:
         options = ExecuteOptions(config.delete_source, config.overwrite_duplicates, config.keep_empty_folders)
         schedules = tuple(sch for sch in (schedule_from_entry(e) for e in config.folder_entries) if sch is not None)
         exts = frozenset(e.lower() for e in config.selected_exts)
-        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, config.group_duplicates, config.dup_date_tolerance, schedules)
+        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, schedules)
 
     # --- 변경 (모두 되돌리기 1단계로 기록) ---
     def _commit(self, mutate) -> None:

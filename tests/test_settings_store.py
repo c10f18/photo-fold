@@ -7,7 +7,7 @@ from app.settings_store import SepState, apply_settings, load_settings, resolve_
 def _custom_config() -> tuple[AppConfig, dict[str, SepState]]:
     cfg = AppConfig(
         source_dir="D:/src", target_dir="D:/dst", overwrite_duplicates=False, folder_level=3,
-        date_fmt_l1="yy", date_fmt_l2="mm", date_fmt_l3="dd", group_duplicates=False, dup_date_tolerance=3,
+        date_fmt_l1="yy", date_fmt_l2="mm", date_fmt_l3="dd",
         keep_empty_folders=True, selected_exts=[".jpg", ".heic", ".mov"], language="en",
     )
     seps = {"sep_block": SepState("sep_custom", "@@"), "sep_range": SepState("~"), "sep_text": SepState("sep_none")}
@@ -26,8 +26,6 @@ def test_roundtrip(tmp_path: Path) -> None:
     assert restored.target_dir == "D:/dst"
     assert restored.overwrite_duplicates is False
     assert (restored.folder_level, restored.date_fmt_l1, restored.date_fmt_l2, restored.date_fmt_l3) == (3, "yy", "mm", "dd")
-    assert restored.group_duplicates is False
-    assert restored.dup_date_tolerance == 3
     assert restored.keep_empty_folders is True
     assert restored.selected_exts == [".jpg", ".heic", ".mov"]
     assert restored.language == "en"
@@ -59,7 +57,6 @@ def test_invalid_items_fall_back_individually() -> None:
         "overwrite_duplicates": "yes",
         "folder_level": 9,
         "date_fmt_l1": "zzz",
-        "dup_date_tolerance": 0,
         "keep_empty_folders": True,
         "selected_exts": [".jpg", ".exe", 5, ".jpg", ".png"],
         "language": "fr",
@@ -74,7 +71,6 @@ def test_invalid_items_fall_back_individually() -> None:
     assert cfg.target_dir == ""
     assert cfg.overwrite_duplicates is True
     assert (cfg.folder_level, cfg.date_fmt_l1) == (1, "yymmdd")
-    assert cfg.dup_date_tolerance == 7
     assert cfg.keep_empty_folders is True
     assert cfg.selected_exts == [".jpg", ".png"]
     assert cfg.language == "ko"
