@@ -7,13 +7,14 @@ from app.core.calendar_parser import parse_ics
 from app.core.import_candidates import ImportCandidate, ImportStatus, build_candidates
 from app.core.plan import Schedule
 from app.i18n import t
-from app.ui.schedule_dialog import _ModalDialog, _to_date
+from app.core.date_utils import parse_flexible_date
+from app.ui.dialog_base import ModalDialog
 
 _CHECKED = "☑"
 _UNCHECKED = "☐"
 
 
-class _PeriodDialog(_ModalDialog):
+class _PeriodDialog(ModalDialog):
     # 가져올 기간 선택
     def __init__(self, parent: tk.Misc, default_start: datetime.date, default_end: datetime.date) -> None:
         super().__init__(parent, t("dlg_import_period"))
@@ -40,7 +41,7 @@ class _PeriodDialog(_ModalDialog):
         self.show()
 
     def _range(self) -> tuple[datetime.date | None, datetime.date | None]:
-        return _to_date(self._start_var.get()), _to_date(self._end_var.get())
+        return parse_flexible_date(self._start_var.get()), parse_flexible_date(self._end_var.get())
 
     def _validate(self) -> None:
         start, end = self._range()
@@ -60,7 +61,7 @@ class _PeriodDialog(_ModalDialog):
             self.destroy()
 
 
-class _SelectDialog(_ModalDialog):
+class _SelectDialog(ModalDialog):
     # 가져올 이벤트를 체크박스로 선택 (기본 전체 선택)
     def __init__(self, parent: tk.Misc, candidates: list[ImportCandidate]) -> None:
         super().__init__(parent, t("dlg_import_choose"))
