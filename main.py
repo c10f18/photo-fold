@@ -1,10 +1,15 @@
 import sys
 import tkinter as tk
 from pathlib import Path
+from tkinter import messagebox
 from app.config import AppConfig
 from app.settings_store import SETTINGS_FILENAME, SepState, load_settings, save_settings
-from app.core.organizer import OrganizerResult
+from app.core.editor_session import EditorSession
+from app.core.organizer import ExecuteOptions, OrganizerResult, PlanHeader, execute_plan
+from app.core.plan import ExecutionPlan
 from app.core.paths import get_base_dir
+from app.ui.editor_screen import EditorScreen
+from app.ui.scan_screen import ScanScreen
 from app.ui.step1_screen import Step1Screen
 from app.ui.progress_screen import ProgressScreen
 from app.ui.complete_screen import CompleteScreen
@@ -65,6 +70,9 @@ class AppController:
         save_settings(self._settings_path, self._config, self._seps)
 
     def _on_close(self) -> None:
+        # 편집 화면에서 변경 내용이 있으면 폐기 확인
+        if isinstance(self._current, EditorScreen) and not self._current.confirm_leave():
+            return
         try:
             self._save_settings()
         except Exception:
@@ -78,16 +86,40 @@ class AppController:
 
     def show_step1(self) -> None:
         self._clear_screen()
-        screen = Step1Screen(self.root, self._config, self.show_progress, self._seps)
+        screen = Step1Screen(self.root, self._config, self.show_scan, self._seps)
         screen.grid(row=0, column=0, sticky="nsew")
         self._current = screen
         self._step1 = screen
 
-    def show_progress(self, config: AppConfig) -> None:
+    def show_scan(self, config: AppConfig) -> None:
         self._config = config
         self._save_settings()
         self._clear_screen()
-        screen = ProgressScreen(self.root, self._config, self.show_complete)
+        screen = ScanScreen(self.root, self._config, self.show_editor, self._on_scan_back)
+        screen.grid(row=0, column=0, sticky="nsew")
+        self._current = screen
+
+    def _on_scan_back(self, message: str | None) -> None:
+        self.show_step1()
+        if message:
+            messagebox.showinfo("PhotoFold", message, parent=self.root)
+
+    def show_editor(self, session: EditorSession) -> None:
+        self._clear_screen()
+        on_execute = lambda plan, header, options: self.show_progress(session, plan, header, options)  # noqa: E731
+        screen = EditorScreen(self.root, self._config, session, on_execute, self.show_step1)
+        screen.grid(row=0, column=0, sticky="nsew")
+        self._current = screen
+
+    def show_progress(self, session: EditorSession, plan: ExecutionPlan, header: PlanHeader, options: ExecuteOptions) -> None:
+        # 편집 화면에서 바꾼 레벨/형식을 다음 실행의 초기값으로 저장함
+        settings = session.model.state.settings
+        self._config.folder_level = settings.level
+        self._config.date_fmt_l1, self._config.date_fmt_l2, self._config.date_fmt_l3 = settings.date_fmts
+        self._save_settings()
+        self._clear_screen()
+        run_fn = lambda progress_cb, log_cb: execute_plan(plan, header, options, progress_cb, log_cb)  # noqa: E731
+        screen = ProgressScreen(self.root, run_fn, self.show_complete)
         screen.grid(row=0, column=0, sticky="nsew")
         self._current = screen
 
