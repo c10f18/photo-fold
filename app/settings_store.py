@@ -25,12 +25,19 @@ FMT_L2_L2_OPTS = ["mm", "m", "mmdd", "mm-dd", "dd", "d"]
 FMT_L2_L3_OPTS = ["mm", "m"]
 FMT_L3_L3_OPTS = ["dd", "d"]
 
-_FMT_OPTS_BY_LEVEL = {
+FMT_OPTS_BY_LEVEL = {
     1: (FMT_L1_OPTS, [], []),
     2: (FMT_L1_L2_OPTS, FMT_L2_L2_OPTS, []),
     3: (FMT_L1_L3_OPTS, FMT_L2_L3_OPTS, FMT_L3_L3_OPTS),
 }
 _LANGUAGES = ("ko", "en")
+
+
+def fit_formats(level: int, fmts: tuple[str, str, str]) -> tuple[str, str, str]:
+    # 레벨에 맞지 않는 형식은 해당 레벨 목록의 첫 값으로 바꾸고, 쓰지 않는 레벨 칸은 비움
+    opts = FMT_OPTS_BY_LEVEL[level]
+    fitted = tuple((f if f in opts[i] else opts[i][0]) if opts[i] else "" for i, f in enumerate(fmts))
+    return fitted  # type: ignore[return-value]
 _MAX_TOLERANCE = 999
 
 
@@ -134,8 +141,8 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
 
     # 레벨과 날짜 형식은 서로 의존하므로 함께 검증함 (하나라도 틀리면 레벨 묶음 전체를 기본값으로 둠)
     level = data.get("folder_level")
-    if _is_int(level) and level in _FMT_OPTS_BY_LEVEL:
-        opts = _FMT_OPTS_BY_LEVEL[level]
+    if _is_int(level) and level in FMT_OPTS_BY_LEVEL:
+        opts = FMT_OPTS_BY_LEVEL[level]
         fmts = [data.get(f"date_fmt_l{i + 1}") if opts[i] else "" for i in range(3)]
         if all(f in opts[i] if opts[i] else f == "" for i, f in enumerate(fmts)):
             config.folder_level = level
