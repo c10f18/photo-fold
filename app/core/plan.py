@@ -1,4 +1,5 @@
 import datetime
+import re
 import uuid
 from dataclasses import dataclass, field, replace
 from enum import Enum, IntEnum
@@ -51,6 +52,7 @@ class ModelState:
     overrides: dict[Path, str]           # 사진 → 폴더 ID (일정 ID / date:... / unclassified)
     settings: PlanSettings
     seen_months: frozenset[datetime.date]
+    seen_days: frozenset[datetime.date] = frozenset()   # 하루짜리 기본 일정을 이미 만든 날 (지운 날은 다시 만들지 않음)
 
 
 @dataclass
@@ -122,6 +124,11 @@ def parse_date_folder_id(folder_id: str) -> tuple[datetime.date, Granularity] | 
     return None
 
 
+def _natural_key(label: str) -> list[tuple[int, int, str]]:
+    # 숫자 덩어리는 크기로 비교 (m/d 형식의 1, 2, 10 정렬용)
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"(\d+)", label) if p]
+
+
 def new_schedule_id() -> str:
     return "ev:" + uuid.uuid4().hex[:8]
 
@@ -141,9 +148,10 @@ def event_folder_name(schedule: Schedule, settings: PlanSettings) -> str:
 
 
 def month_folder_name(schedule: Schedule, settings: PlanSettings) -> str:
-    # yymm00 접두어는 날짜 형식 설정과 무관하게 고정
+    # 접두어는 최하위 레벨 날짜 형식을 따르고 일 자리만 0으로 채움 (예: yymmdd → 260900, mmdd → 0900, dd → 00)
     assert schedule.month is not None
-    prefix = f"{schedule.month.year % 100:02d}{schedule.month.month:02d}00"
+    fmt = settings.date_fmts[settings.level - 1]
+    prefix = format_date_component(schedule.month, fmt, zero_day=True)
     return f"{prefix}{settings.sep_block}{schedule.name}" if schedule.name else prefix
 
 
@@ -156,9 +164,14 @@ def schedule_parts(schedule: Schedule, settings: PlanSettings) -> tuple[str, ...
     return parent + (name,)
 
 
+def is_placeholder(schedule: Schedule) -> bool:
+    # 이름 없는 하루짜리 일정 = 자동 분류가 만드는 날짜 폴더의 일정 목록 쪽 모습. 이름을 쓰면 일반 일정이 됨
+    return schedule.kind == FolderKind.EVENT and not schedule.name and schedule.start is not None and schedule.start == schedule.end
+
+
 def overlap_warnings(schedules: tuple[Schedule, ...]) -> dict[str, list[str]]:
-    # 기간이 겹치는 일정 ID → 겹치는 상대 일정 ID 목록 (경고용, 실행을 막지 않음)
-    events = [s for s in schedules if s.kind == FolderKind.EVENT and s.start and s.end]
+    # 기간이 겹치는 일정 ID → 겹치는 상대 일정 ID 목록 (경고용, 실행을 막지 않음). 기본 하루 일정은 제외
+    events = [s for s in schedules if s.kind == FolderKind.EVENT and s.start and s.end and not is_placeholder(s)]
     result: dict[str, list[str]] = {}
     for i, a in enumerate(events):
         for b in events[i + 1:]:
@@ -185,13 +198,23 @@ def ensure_month_schedules(
     return replace(state, schedules=state.schedules + added, seen_months=state.seen_months | frozenset(months))
 
 
+def ensure_day_schedules(state: ModelState, dates: list[datetime.date]) -> ModelState:
+    # 사진이 있는 각 날짜마다 이름 없는 하루짜리 일정을 기본 생성 (일정 목록과 폴더 트리를 항상 같은 폴더로 맞추기 위함)
+    days = sorted(set(dates) - state.seen_days)
+    if not days:
+        return state
+    added = tuple(Schedule(f"day:{d.isoformat()}", FolderKind.EVENT, "", d, d) for d in days)
+    return replace(state, schedules=state.schedules + added, seen_days=state.seen_days | frozenset(days))
+
+
 class PlanModel:
-    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, group_duplicates: bool = True, tolerance_days: int = 7, auto_month_folders: bool = True) -> None:
+    def __init__(self, records: list[PhotoRecord], settings: PlanSettings, group_duplicates: bool = True, tolerance_days: int = 7, auto_month_folders: bool = True, auto_day_folders: bool = False) -> None:
         self.photos: dict[Path, PhotoRecord] = {r.path: r for r in records}
         self.new_paths: set[Path] = set()
         self._group = group_duplicates
         self._tolerance = tolerance_days
         self._auto_month = auto_month_folders
+        self._auto_day = auto_day_folders
         self.dates: dict[Path, ShotDate] = {}
         self.state = ModelState((), {}, settings, frozenset())
         self._refresh_dates()
@@ -204,9 +227,15 @@ class PlanModel:
     def _ensure_months(self) -> None:
         if self._auto_month:
             self.state = ensure_month_schedules(self.state, self._known_dates())
+        if self._auto_day:
+            self.state = ensure_day_schedules(self.state, self._known_dates())
 
     def _known_dates(self) -> list[datetime.date]:
         return [s.date for s in self.dates.values() if s.date and s.source not in _UNPLACEABLE]
+
+    def photo_months(self) -> list[datetime.date]:
+        # 날짜를 믿을 수 있는 사진이 있는 달(1일) 목록
+        return sorted({d.replace(day=1) for d in self._known_dates()})
 
     def snapshot(self) -> ModelState:
         return replace(self.state, overrides=dict(self.state.overrides))
@@ -292,9 +321,9 @@ class PlanModel:
             if shot.date is None or shot.source in _UNPLACEABLE:
                 result[path] = UNCLASSIFIED_ID
                 continue
-            hits = [(s.end - s.start, i, s) for i, s in events if s.start <= shot.date <= s.end]
+            hits = [(is_placeholder(s), s.end - s.start, i, s) for i, s in events if s.start <= shot.date <= s.end]
             if hits:
-                result[path] = min(hits, key=lambda h: (h[0], h[1]))[2].id
+                result[path] = min(hits, key=lambda h: h[:3])[3].id   # 이름 있는 일정이 우선, 그다음 좁은 범위, 같으면 위쪽 행
             else:
                 result[path] = date_folder_id(shot.date, gran)
         return result
@@ -336,7 +365,7 @@ class PlanModel:
             leaves[folder_id].photos.append(path)
 
         def sort_children(node: FolderNode) -> None:
-            node.children.sort(key=lambda n: n.label)
+            node.children.sort(key=lambda n: _natural_key(n.label))
             for c in node.children:
                 sort_children(c)
         sort_children(root)
