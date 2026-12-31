@@ -33,6 +33,7 @@ _SOURCE_KEYS = {DateSource.EXIF: "source_exif", DateSource.FILENAME: "source_fil
 _INFO_BG = "#e8f1ff"
 _LINK_FG = "#0b5cad"
 _HELP_URL = "https://support.google.com/calendar/answer/37111?hl={lang}"
+_FMT_WIDTHS = (10, 7, 4)   # 레벨별 형식 목록의 가장 긴 값에 맞춘 폭 (상단 바를 한 줄에 담기 위함)
 _VIEW_MODES = (("details", "editor_view_details"), ("small", "editor_view_small"), ("large", "editor_view_large"))   # (모드, 아이콘 이름 겸 툴팁 키)
 
 
@@ -106,13 +107,13 @@ class EditorScreen(tk.Frame):
         block.grid(row=0, column=0, sticky="ew")
         block.columnconfigure(1, weight=1)
         left = ttk.Frame(block)
-        left.grid(row=0, column=0)
+        left.grid(row=0, column=0, sticky="ns")
         right = ttk.Frame(block)
-        right.grid(row=0, column=2)
+        right.grid(row=0, column=2, sticky="ns")
         self._settings_bar = SettingsBar(block, lambda: self._session.model.state.settings, self._apply_settings)
         self._top_parts = (block, left, right)
         block.bind("<Configure>", lambda e: self._place_settings_bar())
-        back = tk.Button(left, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
+        back = tk.Button(left, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, pady=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
         back.pack(side="left", padx=(0, 14))
 
         tk.Label(left, text=t("editor_level")).pack(side="left", padx=(0, 4))
@@ -122,7 +123,7 @@ class EditorScreen(tk.Frame):
         self._fmt_vars = [tk.StringVar(), tk.StringVar(), tk.StringVar()]
         self._fmt_combos: list[ttk.Combobox] = []
         for i, var in enumerate(self._fmt_vars):
-            combo = ttk.Combobox(left, textvariable=var, state="readonly", width=10)
+            combo = ttk.Combobox(left, textvariable=var, state="readonly", width=_FMT_WIDTHS[i])
             combo.bind("<<ComboboxSelected>>", lambda e: self._on_fmt_change())
             combo.pack(side="left", padx=(6 if i == 0 else 2, 0))
             self._fmt_combos.append(combo)
@@ -133,19 +134,23 @@ class EditorScreen(tk.Frame):
         Tooltip(help_btn, t("editor_import_help"))
         ttk.Button(right, text=t("editor_import"), command=self._import_calendar).pack(side="right", padx=(0, 4))
         self._settings_row2: bool | None = None
+        block.update_idletasks()
+        self._place_settings_bar()
 
     def _place_settings_bar(self) -> None:
         # 한 줄에 다 들어가면 날짜 형식 옆에, 아니면 둘째 줄에 둠 (필요 너비 기준이라 배치가 바뀌어도 되돌아가며 흔들리지 않음)
         block, left, right = self._top_parts
-        need = left.winfo_reqwidth() + self._settings_bar.winfo_reqwidth() + right.winfo_reqwidth() + 40
-        row2 = block.winfo_width() < need
+        need = left.winfo_reqwidth() + self._settings_bar.winfo_reqwidth() + right.winfo_reqwidth() + 24
+        # 아직 화면에 붙기 전(너비 1)에는 창 너비로 판단해 처음부터 올바른 줄에 놓음 (그렇지 않으면 첫 화면이 잠깐 어그러져 보임)
+        width = block.winfo_width() if block.winfo_ismapped() else self.master.winfo_width() - 20
+        row2 = width < need
         if row2 == self._settings_row2:
             return
         self._settings_row2 = row2
         if row2:
-            self._settings_bar.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            self._settings_bar.grid(row=1, column=0, columnspan=3, rowspan=1, sticky="w", padx=0, pady=(6, 0))
         else:
-            self._settings_bar.grid(row=0, column=1, sticky="w", padx=(14, 0))
+            self._settings_bar.grid(row=0, column=1, columnspan=1, rowspan=1, sticky="w", padx=(10, 0), pady=0)
 
     def _build_toolbar(self) -> None:
         # 2블록 상단: 편집 도구 (되돌리기/다시 실행은 아이콘만)

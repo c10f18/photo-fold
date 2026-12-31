@@ -31,7 +31,7 @@ class SettingsBar(ttk.Frame):
         self._loading = True
         settings = get_settings()
         self._block = self._sep_row(t("sep_block_short"), SEP_BLOCK_KEYS, settings.sep_block, 0)
-        self._range = self._sep_row(t("sep_range_short"), SEP_RANGE_KEYS, settings.sep_range, 14)
+        self._range = self._sep_row(t("sep_range_short"), SEP_RANGE_KEYS, settings.sep_range, 10)
         self._loading = False
         self._sync_state()
 
@@ -53,8 +53,8 @@ class SettingsBar(ttk.Frame):
         ttk.Label(self, text=label).pack(side="left", padx=(padx, 4))
         combo = ttk.Combobox(self, textvariable=choice_var, state="readonly", width=7, values=[_display(k) for k in keys])
         combo.pack(side="left")
-        entry = ttk.Entry(self, textvariable=custom_var, width=3)
-        entry.pack(side="left", padx=(4, 0))
+        entry = ttk.Entry(self, textvariable=custom_var, width=2)
+        entry.pack(side="left", padx=(3, 0))
         combo.bind("<<ComboboxSelected>>", lambda e: self._changed())
         custom_var.trace_add("write", lambda *_: self._changed())
         return choice_var, custom_var, keys, entry
