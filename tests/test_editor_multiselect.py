@@ -7,6 +7,7 @@ from app.core.editor_session import EditorSession
 from app.core.plan import FolderKind, Schedule, new_schedule_id
 from app.core.scanner import list_files, read_records
 from app.ui.editor_screen import EditorScreen
+from app.ui.execute_dialog import ExecuteDialog
 from app.ui.theme import apply_theme
 
 D = datetime.date
@@ -73,3 +74,16 @@ def test_deleting_from_list_updates_folder_tree(screen: EditorScreen) -> None:
     screen._delete_schedules(screen._schedule_list.selected_ids())
     screen.update()
     assert [screen._folder_tree.node(i) is None for i in ids] == [True, True, False]
+
+
+def test_screen_resolves_its_toplevel_window(screen: EditorScreen) -> None:
+    # 화면이 Tk 내부 메서드를 가리면 실행 확인 창 같은 모달이 열리지 못함
+    assert screen.winfo_toplevel() is screen.master
+    assert screen.winfo_children()
+
+
+def test_execute_dialog_opens_over_editor(screen: EditorScreen) -> None:
+    dialog = ExecuteDialog(screen, screen.session.source_dir, "", screen.session.options, screen.session.summary())
+    screen.update()
+    assert dialog.winfo_exists()
+    dialog.destroy()

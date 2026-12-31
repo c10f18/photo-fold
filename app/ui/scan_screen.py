@@ -28,7 +28,7 @@ class ScanScreen(tk.Frame):
         self._config = config
         self._on_done = on_done
         self._on_back = on_back
-        self._root = parent.winfo_toplevel()
+        self._toplevel = parent.winfo_toplevel()
         self._cancel = threading.Event()
         self._read_count = 0
         self._build_ui()
@@ -95,7 +95,7 @@ class ScanScreen(tk.Frame):
     def _post(self, fn: Callable, *args: object) -> None:
         # 스레드 → UI 스레드 (기존 진행 화면과 같은 after 방식)
         try:
-            self._root.after(0, self._deliver, fn, args)
+            self._toplevel.after(0, self._deliver, fn, args)
         except RuntimeError:
             pass
 

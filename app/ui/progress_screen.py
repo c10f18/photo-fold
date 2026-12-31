@@ -12,7 +12,7 @@ class ProgressScreen(tk.Frame):
         super().__init__(parent)
         self._run_fn = run_fn
         self._on_complete = on_complete
-        self._root = parent.winfo_toplevel()
+        self._toplevel = parent.winfo_toplevel()
         self._build_ui()
         self._start_worker()
 
@@ -41,15 +41,15 @@ class ProgressScreen(tk.Frame):
 
     def _worker(self) -> None:
         result = self._run_fn(self._progress_cb, self._log_cb)
-        self._root.after(0, self._on_done, result)
+        self._toplevel.after(0, self._on_done, result)
 
     def _progress_cb(self, current: int, total: int) -> None:
         # 스레드 → UI 진행률 콜백 (after로 메인 스레드에서 실행)
-        self._root.after(0, self._update_progress, current, total)
+        self._toplevel.after(0, self._update_progress, current, total)
 
     def _log_cb(self, msg: str, is_error: bool) -> None:
         # 스레드 → UI 로그 콜백 (after로 메인 스레드에서 실행)
-        self._root.after(0, self._append_log, msg, is_error)
+        self._toplevel.after(0, self._append_log, msg, is_error)
 
     def _update_progress(self, current: int, total: int) -> None:
         pct = (current / total * 100) if total > 0 else 0
