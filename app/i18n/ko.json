@@ -23,6 +23,7 @@
   "confirm_delete_title": "경고",
   "confirm_delete_msg": "원본 파일이 영구 삭제됩니다. 계속하시겠습니까?",
   "keep_empty_folders": "사진 없는 폴더 유지",
+  "btn_ext_default": "기본값 복구",
   "btn_ext_select_all": "전체 선택",
   "btn_ext_clear_all": "전체 해제",
   "ext_group_photo": "사진",

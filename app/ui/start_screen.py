@@ -8,7 +8,7 @@ from typing import Callable
 from PIL import Image
 from app.config import AppConfig
 from app.core.exif_reader import DATE_BASIS_MODIFIED, DATE_BASIS_SHOT
-from app.core.ext_groups import ALL_EXTS, EXT_GROUPS, apply_group, format_exts, is_group_selected, parse_exts
+from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS, EXT_GROUPS, apply_group, format_exts, is_group_selected, parse_exts
 from app.i18n import t
 from app.ui.language_button import language_button
 from app.ui.theme import GAP, GAP_GROUP
@@ -24,6 +24,7 @@ _PANEL_LINE = "#d6d6d6"
 _BG = "#f0f0f0"
 _BG_LINE = "#f0f0f0"
 _LOGO_SIZE = 225
+_TOOL_BTN_WIDTH = 11   # 고급 설정 버튼 3개의 글자 폭 (문자 수 기준)
 
 
 def _load_logo(widget: tk.Misc) -> tk.PhotoImage | None:
@@ -150,8 +151,9 @@ class StartScreen(tk.Frame):
         self._adv_btn = tk.Button(head, text="▸ " + t("start_advanced"), relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK, activeforeground=_LINK, background=_BG, activebackground=_BG, command=self._toggle_advanced, anchor="w")
         self._adv_btn.pack(side="left")
         self._adv_tools = tk.Frame(head, background=_PANEL)
-        ttk.Button(self._adv_tools, text=t("btn_ext_select_all"), style="Small.TButton", command=lambda: self._set_all(True)).pack(side="left", padx=(0, 4))
-        ttk.Button(self._adv_tools, text=t("btn_ext_clear_all"), style="Small.TButton", command=lambda: self._set_all(False)).pack(side="left")
+        ttk.Button(self._adv_tools, text=t("btn_ext_default"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=self._reset_default).pack(side="left", padx=(0, GAP))
+        ttk.Button(self._adv_tools, text=t("btn_ext_select_all"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=lambda: self._set_all(True)).pack(side="left", padx=(0, GAP))
+        ttk.Button(self._adv_tools, text=t("btn_ext_clear_all"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=lambda: self._set_all(False)).pack(side="left")
         self._adv_body = ttk.Frame(self._adv, style="Adv.TFrame")
         self._ext_vars: dict[str, tk.BooleanVar] = {}
         self._group_vars: dict[str, tk.BooleanVar] = {}
@@ -228,6 +230,9 @@ class StartScreen(tk.Frame):
 
     def _on_group(self, group: str) -> None:
         self._write_text(self._keep_extra(apply_group(group, self._selected(), self._group_vars[group].get())))
+
+    def _reset_default(self) -> None:
+        self._write_text(set(DEFAULT_EXTS))
 
     def _set_all(self, checked: bool) -> None:
         self._write_text(self._keep_extra(set(ALL_EXTS)) if checked else {e for e in self._valid_exts if e not in ALL_EXTS})

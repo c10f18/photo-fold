@@ -23,6 +23,7 @@
   "confirm_delete_title": "Warning",
   "confirm_delete_msg": "Source files will be permanently deleted. Continue?",
   "keep_empty_folders": "Keep empty folders",
+  "btn_ext_default": "Reset",
   "btn_ext_select_all": "Select All",
   "btn_ext_clear_all": "Clear All",
   "ext_group_photo": "Photo",
