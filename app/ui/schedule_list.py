@@ -120,14 +120,13 @@ class ScheduleList(ttk.Frame):
                 text = "▸ " + text
             self._tree.heading(col, text=text)
 
-    def select(self, schedule_id: str) -> None:
-        # 폴더 트리 쪽 선택을 따라가기. 일정이 아니면 선택을 해제함
-        if self._tree.exists(schedule_id) and schedule_id != _NEW_ROW:
-            if self.selected_ids() != [schedule_id]:
-                self._tree.selection_set(schedule_id)
-            self._tree.see(schedule_id)
-        elif self._tree.selection():
-            self._tree.selection_remove(*self._tree.selection())
+    def select(self, ids: list[str]) -> None:
+        # 폴더 트리 쪽 선택을 따라가기. 일정이 아닌 항목은 빼고, 하나도 없으면 선택을 해제함
+        keep = [i for i in ids if i != _NEW_ROW and self._tree.exists(i)]
+        if set(keep) != set(self.selected_ids()):
+            self._tree.selection_set(keep)
+        if keep:
+            self._tree.see(keep[0])
 
     def selected_ids(self) -> list[str]:
         return [i for i in self._tree.selection() if i != _NEW_ROW]

@@ -26,12 +26,14 @@ from app.ui.schedule_list import ScheduleList
 from app.ui.language_button import language_button
 from app.ui.settings_bar import SettingsBar
 from app.ui.thumb_grid import ThumbGrid
+from app.ui.theme import GAP
 from app.ui.tooltip import Tooltip
 
 _SOURCE_KEYS = {DateSource.EXIF: "source_exif", DateSource.FILENAME: "source_filename", DateSource.CTIME: "source_ctime", DateSource.NONE: "source_none"}
 _INFO_BG = "#e8f1ff"
 _LINK_FG = "#0b5cad"
 _HELP_URL = "https://support.google.com/calendar/answer/37111?hl={lang}"
+_FMT_WIDTHS = (10, 7, 4)   # 레벨별 형식 목록의 가장 긴 값에 맞춘 폭 (상단 바를 한 줄에 담기 위함)
 _VIEW_MODES = (("details", "editor_view_details"), ("small", "editor_view_small"), ("large", "editor_view_large"))   # (모드, 아이콘 이름 겸 툴팁 키)
 
 
@@ -45,7 +47,7 @@ class EditorScreen(tk.Frame):
         self._on_execute = on_execute
         self._on_back = on_back
         self._root = parent.winfo_toplevel()
-        self._selected_id: str | None = None
+        self._selected_ids: list[str] = []   # 폴더 트리·일정 목록에서 함께 선택된 항목 (여러 개 가능)
         self._syncing = False
         self._counts = [0, 0, 0]
         self._executing = False
@@ -90,7 +92,7 @@ class EditorScreen(tk.Frame):
         left.add(self._schedule_list, minsize=120)
         self._folder_tree = FolderTree(left, self._on_folder_selected, self._rename_folder, self._folder_name, lambda: self._session.model.state.settings.sep_block)
         left.add(self._folder_tree, minsize=160)
-        self._folder_tree.tree.bind("<Delete>", lambda e: self._delete_schedules([self._selected_id] if self._schedule(self._selected_id) else []))
+        self._folder_tree.tree.bind("<Delete>", lambda e: self._delete_schedules(self._selected_ids))
         self._build_action_buttons()
         self._schedule_list.on_month = self._add_month
 
@@ -105,13 +107,13 @@ class EditorScreen(tk.Frame):
         block.grid(row=0, column=0, sticky="ew")
         block.columnconfigure(1, weight=1)
         left = ttk.Frame(block)
-        left.grid(row=0, column=0)
+        left.grid(row=0, column=0, sticky="ns")
         right = ttk.Frame(block)
-        right.grid(row=0, column=2)
+        right.grid(row=0, column=2, sticky="ns")
         self._settings_bar = SettingsBar(block, lambda: self._session.model.state.settings, self._apply_settings)
         self._top_parts = (block, left, right)
         block.bind("<Configure>", lambda e: self._place_settings_bar())
-        back = tk.Button(left, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
+        back = tk.Button(left, text=t("editor_back"), command=self._on_back_click, relief="flat", borderwidth=0, pady=0, cursor="hand2", foreground=_LINK_FG, activeforeground=_LINK_FG, font=("TkDefaultFont", 10, "bold"))
         back.pack(side="left", padx=(0, 14))
 
         tk.Label(left, text=t("editor_level")).pack(side="left", padx=(0, 4))
@@ -121,7 +123,7 @@ class EditorScreen(tk.Frame):
         self._fmt_vars = [tk.StringVar(), tk.StringVar(), tk.StringVar()]
         self._fmt_combos: list[ttk.Combobox] = []
         for i, var in enumerate(self._fmt_vars):
-            combo = ttk.Combobox(left, textvariable=var, state="readonly", width=10)
+            combo = ttk.Combobox(left, textvariable=var, state="readonly", width=_FMT_WIDTHS[i])
             combo.bind("<<ComboboxSelected>>", lambda e: self._on_fmt_change())
             combo.pack(side="left", padx=(6 if i == 0 else 2, 0))
             self._fmt_combos.append(combo)
@@ -132,26 +134,30 @@ class EditorScreen(tk.Frame):
         Tooltip(help_btn, t("editor_import_help"))
         ttk.Button(right, text=t("editor_import"), command=self._import_calendar).pack(side="right", padx=(0, 4))
         self._settings_row2: bool | None = None
+        block.update_idletasks()
+        self._place_settings_bar()
 
     def _place_settings_bar(self) -> None:
         # 한 줄에 다 들어가면 날짜 형식 옆에, 아니면 둘째 줄에 둠 (필요 너비 기준이라 배치가 바뀌어도 되돌아가며 흔들리지 않음)
         block, left, right = self._top_parts
-        need = left.winfo_reqwidth() + self._settings_bar.winfo_reqwidth() + right.winfo_reqwidth() + 40
-        row2 = block.winfo_width() < need
+        need = left.winfo_reqwidth() + self._settings_bar.winfo_reqwidth() + right.winfo_reqwidth() + 24
+        # 아직 화면에 붙기 전(너비 1)에는 창 너비로 판단해 처음부터 올바른 줄에 놓음 (그렇지 않으면 첫 화면이 잠깐 어그러져 보임)
+        width = block.winfo_width() if block.winfo_ismapped() else self.master.winfo_width() - 20
+        row2 = width < need
         if row2 == self._settings_row2:
             return
         self._settings_row2 = row2
         if row2:
-            self._settings_bar.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            self._settings_bar.grid(row=1, column=0, columnspan=3, rowspan=1, sticky="w", padx=0, pady=(6, 0))
         else:
-            self._settings_bar.grid(row=0, column=1, sticky="w", padx=(14, 0))
+            self._settings_bar.grid(row=0, column=1, columnspan=1, rowspan=1, sticky="w", padx=(10, 0), pady=0)
 
     def _build_toolbar(self) -> None:
         # 2블록 상단: 편집 도구 (되돌리기/다시 실행은 아이콘만)
         bar = ttk.Frame(self, padding=(10, 6, 10, 2))
         bar.grid(row=3, column=0, sticky="ew")
         self._undo_btn = icon_button(bar, "undo", t("editor_undo"), self._undo)
-        self._undo_btn.pack(side="left", padx=(0, 2))
+        self._undo_btn.pack(side="left", padx=(0, GAP))
         self._redo_btn = icon_button(bar, "redo", t("editor_redo"), self._redo)
         self._redo_btn.pack(side="left")
 
@@ -170,7 +176,7 @@ class EditorScreen(tk.Frame):
         self._preview_title.pack(side="left", padx=4)
         self._view_var = tk.StringVar(value="large")
         for mode, key in reversed(_VIEW_MODES):   # 아이콘을 눌러 바로 고름 (오른쪽부터 채워 자세히/작게/크게 순서로 보임)
-            icon_radio(head, mode, t(key), self._view_var, mode, self._on_view_mode_change).pack(side="right", padx=1)
+            icon_radio(head, mode, t(key), self._view_var, mode, self._on_view_mode_change).pack(side="right", padx=GAP // 2)
         self._view_holder = tk.Frame(parent)
         self._view_holder.grid(row=1, column=0, sticky="nsew")
         self._view_holder.rowconfigure(0, weight=1)
@@ -225,10 +231,9 @@ class EditorScreen(tk.Frame):
         model = self._session.model
         state = model.state
         root = model.build_tree()
-        self._folder_tree.refresh(root, model.new_paths, self._selected_id)
-        if self._selected_id and self._folder_tree.node(self._selected_id) is None:
-            self._selected_id = None
-        selected = [self._selected_id] if self._schedule(self._selected_id) else []
+        self._folder_tree.refresh(root, model.new_paths, self._selected_ids)
+        self._selected_ids = [i for i in self._selected_ids if self._folder_tree.node(i) is not None]
+        selected = [i for i in self._selected_ids if self._schedule(i)]
         self._schedule_list.refresh(state.schedules, overlap_warnings(state.schedules), not events_applicable(state.settings), selected)
         editable = {s.id for s in state.schedules}
         if events_applicable(state.settings):   # 일정으로 바뀌지 않은 하루 단위 날짜 폴더도 더블클릭해 이름을 붙일 수 있음
@@ -268,19 +273,22 @@ class EditorScreen(tk.Frame):
         self._render_preview()
         view.select_paths(carried)
 
-    def _photo_rows(self, node: FolderNode) -> list[PhotoRow]:
+    def _photo_rows(self, nodes: list[FolderNode]) -> list[PhotoRow]:
+        # 여러 폴더를 선택하면 사진을 합쳐 보여줌 (상위·하위 폴더를 함께 골라도 한 번만 나옴)
         model = self._session.model
-        owner = _leaf_labels(node)
+        owner: dict[Path, str] = {}
+        for node in nodes:
+            owner.update(_leaf_labels(node))
         rows = []
-        for path in sorted(node.all_photos(), key=lambda p: p.name.lower()):
+        for path in sorted(owner, key=lambda p: p.name.lower()):
             shot = model.dates[path]
             stamp = model.photos[path].stamp
             rows.append(PhotoRow(path, shot.date.isoformat() if shot.date else "-", t(_SOURCE_KEYS[shot.source]), owner.get(path, ""), path in model.new_paths, (stamp.mtime_ns, stamp.size)))
         return rows
 
     def _render_preview(self) -> None:
-        node = self._folder_tree.node(self._selected_id) if self._selected_id else None
-        rows = self._photo_rows(node) if node is not None else []
+        nodes = [n for n in (self._folder_tree.node(i) for i in self._selected_ids) if n is not None]
+        rows = self._photo_rows(nodes)
         self._preview_title.config(text=f"{t('editor_preview')} ({len(rows)})")
         self._view().set_rows(rows)
 
@@ -345,18 +353,18 @@ class EditorScreen(tk.Frame):
 
     # TreeviewSelect는 비동기로 전달되어 두 뷰가 서로를 다시 호출하므로, 이미 선택된 ID면 무시해 되돌아오는 호출을 끊음
     def _on_schedules_selected(self, ids: list[str]) -> None:
-        if len(ids) != 1 or ids[0] == self._selected_id:
+        if set(ids) == {i for i in self._selected_ids if self._schedule(i)}:
             return
-        self._selected_id = ids[0]
-        self._folder_tree.select(ids[0])
+        self._selected_ids = list(ids)
+        self._folder_tree.select(ids)
         self._render_preview()
         self._update_actions()
 
-    def _on_folder_selected(self, folder_id: str) -> None:
-        if folder_id == self._selected_id:
+    def _on_folder_selected(self, ids: list[str]) -> None:
+        if set(ids) == set(self._selected_ids):
             return
-        self._selected_id = folder_id
-        self._schedule_list.select(folder_id)
+        self._selected_ids = list(ids)
+        self._schedule_list.select(ids)
         self._render_preview()
         self._update_actions()
 
@@ -383,14 +391,14 @@ class EditorScreen(tk.Frame):
 
     def _update_schedule(self, schedule: Schedule) -> None:
         self._session.update_schedule(schedule)
-        self._select_and_refresh(self._selected_id if self._selected_id else schedule.id)
+        self._select_and_refresh(self._selected_ids or [schedule.id])
 
     def _delete_schedules(self, ids: list[str]) -> None:
         ids = [i for i in ids if self._schedule(i) is not None]
         if not ids:
             return
         self._session.delete_schedules(ids)
-        self._select_and_refresh(None if self._selected_id in ids else self._selected_id)
+        self._select_and_refresh([i for i in self._selected_ids if i not in ids])
 
     def _paste_schedules(self, items: list[Schedule], skipped: int) -> None:
         if items:
@@ -399,8 +407,8 @@ class EditorScreen(tk.Frame):
         if skipped:
             messagebox.showinfo(t("editor_paste"), t("editor_paste_skipped").format(n=skipped), parent=self)
 
-    def _select_and_refresh(self, folder_id: str | None) -> None:
-        self._selected_id = folder_id
+    def _select_and_refresh(self, folder_ids: str | list[str] | None) -> None:
+        self._selected_ids = [folder_ids] if isinstance(folder_ids, str) else list(folder_ids or [])
         self._refresh()
 
     # ─── 추가 / 복제 / 삭제 / 월 폴더 버튼 (우클릭 메뉴는 쓰지 않음) ──
@@ -410,19 +418,19 @@ class EditorScreen(tk.Frame):
         self._action_btns: dict[str, list[ttk.Button]] = {"clone": [], "delete": []}
         specs = (
             (lst, (("folder_plus", self._add_all_months), ("add", self._add_schedule), ("clone", lambda: self._clone_schedules(self._schedule_list.selected_ids())), ("delete", lambda: self._delete_schedules(self._schedule_list.selected_ids())))),
-            (tree, (("add", self._add_schedule), ("clone", lambda: self._clone_schedules([self._selected_id])), ("delete", lambda: self._delete_schedules([self._selected_id])))),
+            (tree, (("add", self._add_schedule), ("clone", lambda: self._clone_schedules(self._selected_ids)), ("delete", lambda: self._delete_schedules(self._selected_ids)))),
         )
         for bar, items in specs:
             for name, cmd in items:
                 btn = icon_button(bar, name, t(f"editor_{'bulk' if name == 'folder_plus' else name}"), cmd)
-                btn.pack(side="left", padx=1)
+                btn.pack(side="left", padx=GAP // 2)
                 if name in self._action_btns:
                     self._action_btns[name].append(btn)
 
     def _update_actions(self) -> None:
         # 선택한 대상이 일정일 때만 편집/복제/삭제를 켬 (목록은 다중 선택 기준)
         has_list = bool(self._schedule_list.selected_ids())
-        is_schedule = self._schedule(self._selected_id) is not None
+        is_schedule = any(self._schedule(i) is not None for i in self._selected_ids)
         for name, buttons in self._action_btns.items():
             for i, btn in enumerate(buttons):
                 if name == "month":

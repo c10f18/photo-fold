@@ -5,9 +5,9 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from typing import Callable
 from PIL import Image, ImageDraw
+from app.ui.theme import MDL2, has_mdl2
 from app.ui.tooltip import Tooltip
 
-_MDL2 = "Segoe MDL2 Assets"
 # 이름 → (MDL2 글리프, 글리프 폰트가 없을 때 쓸 대체 문자)
 _GLYPHS = {
     "undo": ("\uE7A7", "↩"),
@@ -27,12 +27,7 @@ _state: dict[str, bool] = {}
 
 def _has_mdl2(root: tk.Misc) -> bool:
     if "ok" not in _state:
-        _state["ok"] = _MDL2 in tkfont.families(root)
-        style = ttk.Style(root)
-        family = _MDL2 if _state["ok"] else "TkDefaultFont"
-        style.configure("Icon.TButton", font=(family, 10), padding=(5, 3))
-        style.configure("Icon.Toolbutton", font=(family, 10), padding=(5, 3))
-        style.configure("Small.TButton", padding=(5, 3))
+        _state["ok"] = has_mdl2(root)
     return _state["ok"]
 
 
@@ -80,8 +75,12 @@ _PAINTERS = {
 
 def _icon_images(root: tk.Misc, name: str) -> tuple[tk.PhotoImage, tk.PhotoImage]:
     # 글꼴에 없는 모양은 직접 그림. 화면 배율에 맞춰 크기와 선 굵기를 키우고, 비활성용 회색 이미지도 함께 만듦
-    scale = max(1.0, float(root.tk.call("tk", "scaling")) / 1.3333)
-    w, h = round(18 * scale), round(16 * scale)
+    # 글리프 아이콘 버튼과 높이가 같아지도록 아이콘 글꼴의 줄 높이를 기준으로 크기를 정함 (16칸 = 글꼴 줄 높이)
+    _has_mdl2(root)
+    family = MDL2 if _state["ok"] else "TkDefaultFont"
+    h = tkfont.Font(root=root, family=family, size=10).metrics("linespace")
+    scale = h / 16
+    w = round(18 * scale)
     images = []
     for ink in (_INK, _INK_OFF):
         im = Image.new("RGBA", (w * _K, h * _K), (0, 0, 0, 0))
