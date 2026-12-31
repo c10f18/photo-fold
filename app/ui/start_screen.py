@@ -10,9 +10,9 @@ from app.config import AppConfig
 from app.core.ext_groups import ALL_EXTS, EXT_GROUPS, apply_group, format_exts, is_group_selected, parse_exts
 from app.i18n import t
 from app.ui.language_button import language_button
+from app.ui.theme import GAP, GAP_GROUP
 
 _ERROR_FG = "#d32f2f"
-_LINE = "#b5b5b5"
 _LINK = "#0b5cad"
 _PRIMARY = "#0b6bcb"
 _PRIMARY_DARK = "#0a5aa8"
@@ -22,7 +22,7 @@ _PANEL = "#fafafa"
 _PANEL_LINE = "#d6d6d6"
 _BG = "#f0f0f0"
 _BG_LINE = "#f0f0f0"
-_LOGO_SIZE = 150
+_LOGO_SIZE = 225
 
 
 def _load_logo(widget: tk.Misc) -> tk.PhotoImage | None:
@@ -77,6 +77,7 @@ class StartScreen(tk.Frame):
         style = ttk.Style(self)
         style.configure("Adv.TCheckbutton", background=_PANEL)
         style.configure("Adv.TFrame", background=_PANEL)
+        style.configure("Error.TEntry", foreground=_ERROR_FG)
         top = tk.Frame(self)
         top.grid(row=0, column=0, sticky="ew", padx=16, pady=(8, 0))
         language_button(top, self._config.language, self._on_language).pack(side="right")
@@ -86,7 +87,7 @@ class StartScreen(tk.Frame):
         center.grid(row=2, column=0, sticky="n")
         self._logo = _load_logo(self)
         if self._logo is not None:
-            tk.Label(center, image=self._logo).pack(pady=(0, 6))
+            tk.Label(center, image=self._logo).pack(pady=(0, 22))
         tk.Label(center, text="PhotoFold", font=("TkDefaultFont", 18, "bold")).pack(pady=(0, 18))
         body = tk.Frame(center)
         body.pack()
@@ -102,16 +103,15 @@ class StartScreen(tk.Frame):
         self._run_btn.pack(side="right")
 
     def _build_source(self, body: tk.Frame) -> None:
-        tk.Label(body, text=t("label_source"), anchor="w", width=9).grid(row=0, column=0, sticky="w", pady=4)
-        ttk.Entry(body, textvariable=self._source_var, width=70).grid(row=0, column=1, sticky="ew", padx=(0, 8))
-        ttk.Button(body, text=t("btn_browse"), command=self._browse).grid(row=0, column=2)
+        tk.Label(body, text=t("label_source"), anchor="w", width=9).grid(row=0, column=0, sticky="w", pady=GAP)
+        ttk.Entry(body, textvariable=self._source_var, width=70).grid(row=0, column=1, sticky="ew", padx=(0, GAP_GROUP), pady=GAP)
+        ttk.Button(body, text=t("btn_browse"), command=self._browse).grid(row=0, column=2, pady=GAP)
 
     def _build_exts(self, body: tk.Frame) -> None:
-        tk.Label(body, text=t("start_ext_label"), anchor="w", width=9).grid(row=1, column=0, sticky="w", pady=4)
-        self._ext_box = tk.Frame(body, background=_LINE, padx=1, pady=1)
-        self._ext_box.grid(row=1, column=1, columnspan=2, sticky="ew")
-        entry = tk.Entry(self._ext_box, textvariable=self._ext_var, width=70, relief="flat", borderwidth=0, highlightthickness=0)
-        entry.pack(fill="x", ipady=3)
+        tk.Label(body, text=t("start_ext_label"), anchor="w", width=9).grid(row=1, column=0, sticky="w", pady=GAP)
+        # 소스 폴더 입력칸과 같은 ttk 입력칸을 씀. 형식이 틀리면 글자를 빨갛게 하고 오류 문구를 띄움
+        self._ext_entry = ttk.Entry(body, textvariable=self._ext_var, width=70)
+        self._ext_entry.grid(row=1, column=1, columnspan=2, sticky="ew", pady=GAP)
         # 형식 오류 문구 자리 (평소엔 비워 두어 높이가 변하지 않음)
         self._error_lbl = tk.Label(body, text="", foreground=_ERROR_FG, anchor="w")
         self._error_lbl.grid(row=2, column=1, columnspan=2, sticky="w")
@@ -173,7 +173,7 @@ class StartScreen(tk.Frame):
         if parsed is not None:
             self._valid_exts = parsed
         self._error_lbl.config(text="" if parsed is not None else t("start_ext_error"))
-        self._ext_box.config(background=_LINE if parsed is not None else _ERROR_FG)
+        self._ext_entry.configure(style="TEntry" if parsed is not None else "Error.TEntry")
         if parsed is not None:
             self._set_checks(set(parsed))
         self._validate()
@@ -194,7 +194,7 @@ class StartScreen(tk.Frame):
         self._valid_exts = parse_exts(self._ext_var.get()) or []
         self._set_checks({e for e in self._valid_exts})
         self._error_lbl.config(text="")
-        self._ext_box.config(background=_LINE)
+        self._ext_entry.configure(style="TEntry")
         self._validate()
 
     def _keep_extra(self, selected: set[str]) -> set[str]:
