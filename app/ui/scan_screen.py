@@ -82,7 +82,7 @@ class ScanScreen(tk.Frame):
                 return
             paths = sorted(listing)
             self._post(self._show_tree, paths)
-            records = read_records(paths, listing, self._progress_cb, self._cancel)
+            records = read_records(paths, listing, self._progress_cb, self._cancel, self._config.date_basis)
             session = EditorSession.from_config(self._config, listing, records)
         except ScanCancelled:
             self._post(self._on_back, None)

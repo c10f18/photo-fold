@@ -2,6 +2,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 from app.config import AppConfig
+from app.core.exif_reader import DATE_BASIS_SHOT
 from app.core.history import History
 from app.core.organizer import ExecuteOptions, PlanHeader, schedule_from_entry
 from app.core.plan import ExecutionPlan, FolderNode, ModelState, PlanModel, PlanSettings, Schedule, UNCLASSIFIED_ID
@@ -34,7 +35,9 @@ class EditorSession:
         settings: PlanSettings,
         options: ExecuteOptions,
         schedules: tuple[Schedule, ...] = (),
+        date_basis: str = DATE_BASIS_SHOT,
     ) -> None:
+        self.date_basis = date_basis
         self.source_dir = source_dir
         self.target_dir = target_dir
         self.exts = exts
@@ -53,7 +56,7 @@ class EditorSession:
         options = ExecuteOptions(config.delete_source, config.overwrite_duplicates, config.keep_empty_folders)
         schedules = tuple(sch for sch in (schedule_from_entry(e) for e in config.folder_entries) if sch is not None)
         exts = frozenset(e.lower() for e in config.selected_exts)
-        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, schedules)
+        return cls(Path(config.source_dir), Path(config.target_dir), exts, listing, records, settings, options, schedules, config.date_basis)
 
     # --- 변경 (모두 되돌리기 1단계로 기록) ---
     def _commit(self, mutate) -> None:
@@ -133,7 +136,7 @@ class EditorSession:
         diff = diff_listing(self.listing, listing)
         if not diff.changed:
             return None
-        records = read_records(diff.added + diff.modified, listing, cancel=cancel)
+        records = read_records(diff.added + diff.modified, listing, cancel=cancel, basis=self.date_basis)
         return ChangeCheck(diff, listing, records)
 
     def apply_changes(self, check: ChangeCheck) -> None:

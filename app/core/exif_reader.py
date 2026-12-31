@@ -25,6 +25,9 @@ _BASE_DATE_TAG = 0x0132
 # XMP 촬영 시각 (편집 앱이 EXIF를 지워도 남는 경우가 있음). 속성/요소 두 형태 모두 읽음
 _XMP_DATE = re.compile(r"(?:photoshop:DateCreated|xmp:CreateDate)\s*(?:=\s*[\"']|>)\s*(\d{4})-(\d{2})-(\d{2})")
 
+DATE_BASIS_SHOT = "shot"
+DATE_BASIS_MODIFIED = "modified"
+
 _DATE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"(\d{4})(\d{2})(\d{2})"),
     re.compile(r"(\d{4})[_\-](\d{2})[_\-](\d{2})"),
@@ -32,10 +35,11 @@ _DATE_PATTERNS: list[re.Pattern[str]] = [
 
 
 class DateSource(str, Enum):
-    # exif: EXIF/XMP/영상 메타데이터, filename: 파일명, ctime: 파일 생성일(추정), none: 판정 불가
+    # exif: EXIF/XMP/영상 메타데이터, filename: 파일명, ctime: 파일 생성일(추정), mtime: 파일 수정일(사용자가 기준으로 선택), none: 판정 불가
     EXIF = "exif"
     FILENAME = "filename"
     CTIME = "ctime"
+    MTIME = "mtime"
     NONE = "none"
 
 
@@ -106,7 +110,18 @@ def _read_exif_date(file_path: Path) -> datetime.date | None:
         return None
 
 
-def detect_shoot_date(file_path: Path) -> ShotDate:
+def _mtime_date(file_path: Path) -> ShotDate:
+    try:
+        return ShotDate(datetime.datetime.fromtimestamp(file_path.stat().st_mtime).date(), DateSource.MTIME)
+    except Exception:
+        return ShotDate(None, DateSource.NONE)
+
+
+def detect_shoot_date(file_path: Path, basis: str = DATE_BASIS_SHOT) -> ShotDate:
+    # 수정일 기준: 파일 수정일을 그대로 씀 (메타데이터는 읽지 않음)
+    if basis == DATE_BASIS_MODIFIED:
+        return _mtime_date(file_path)
+
     # 1순위: EXIF/XMP (영상은 컨테이너 메타데이터)
     if file_path.suffix.lower() in MP4_EXTS:
         d = read_mp4_creation_date(file_path)

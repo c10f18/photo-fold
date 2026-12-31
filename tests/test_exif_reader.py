@@ -1,9 +1,10 @@
+import os
 import datetime
 import struct
 import pytest
 from pathlib import Path
 from PIL import Image
-from app.core.exif_reader import get_shoot_date, detect_shoot_date, DateSource, ShotDate
+from app.core.exif_reader import DATE_BASIS_MODIFIED, get_shoot_date, detect_shoot_date, DateSource, ShotDate
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -102,3 +103,9 @@ def test_xmp_create_date_wins_over_exif_modify_time(tmp_path: Path) -> None:
     f = _jpeg_with(tmp_path / "a.jpg", xmp=_XMP, exif_modified="2026:11:22 10:00:00")
     assert detect_shoot_date(f).date == datetime.date(2026, 11, 20)
 
+
+def test_modified_basis_uses_file_mtime_even_when_metadata_exists(tmp_path: Path) -> None:
+    f = _jpeg_with(tmp_path / "a.jpg", xmp=_XMP)
+    stamp = datetime.datetime(2026, 11, 25, 9, 0).timestamp()
+    os.utime(f, (stamp, stamp))
+    assert detect_shoot_date(f, DATE_BASIS_MODIFIED) == ShotDate(datetime.date(2026, 11, 25), DateSource.MTIME)

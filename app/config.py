@@ -23,5 +23,6 @@ class AppConfig:
     date_fmt_l3: str = ""
     keep_empty_folders: bool = False
     selected_exts: list[str] = field(default_factory=lambda: [".jpg", ".jpeg", ".png", ".mp4"])
+    date_basis: str = "shot"
     language: str = "ko"
     folder_entries: list[FolderEntry] = field(default_factory=list)

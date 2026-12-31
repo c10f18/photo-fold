@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from app.config import AppConfig
+from app.core.exif_reader import DATE_BASIS_MODIFIED, DATE_BASIS_SHOT
 from app.core.ext_groups import parse_exts
 
 
@@ -86,6 +87,7 @@ def serialize_settings(config: AppConfig, seps: dict[str, SepState]) -> dict[str
         "date_fmt_l3": config.date_fmt_l3,
         "keep_empty_folders": config.keep_empty_folders,
         "selected_exts": list(config.selected_exts),
+        "date_basis": config.date_basis,
         "language": config.language,
     }
     for name in _SEP_KEYS:
@@ -124,6 +126,9 @@ def apply_settings(config: AppConfig, data: Any) -> dict[str, SepState]:
     for key in ("overwrite_duplicates", "keep_empty_folders"):
         if isinstance(data.get(key), bool):
             setattr(config, key, data[key])
+
+    if data.get("date_basis") in (DATE_BASIS_SHOT, DATE_BASIS_MODIFIED):
+        config.date_basis = data["date_basis"]
 
     if data.get("language") in _LANGUAGES:
         config.language = data["language"]
