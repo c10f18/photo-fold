@@ -46,7 +46,7 @@ class EditorScreen(tk.Frame):
         self._session = session
         self._on_execute = on_execute
         self._on_back = on_back
-        self._root = parent.winfo_toplevel()
+        self._toplevel = parent.winfo_toplevel()
         self._selected_ids: list[str] = []   # 폴더 트리·일정 목록에서 함께 선택된 항목 (여러 개 가능)
         self._syncing = False
         self._counts = [0, 0, 0]
@@ -56,11 +56,11 @@ class EditorScreen(tk.Frame):
         self._cache = ThumbCache()
         self._loader = ThumbnailLoader(self._cache, THUMB_LARGE, lambda fn: self._post(fn), self._on_thumb_ready)
         self._build_ui()
-        self._drag = DragController(self._root, self._folder_tree.tree, self._can_drop, self._on_drop, self._folder_tree.expand, self._folder_tree.set_drag_over)
+        self._drag = DragController(self._toplevel, self._folder_tree.tree, self._can_drop, self._on_drop, self._folder_tree.expand, self._folder_tree.set_drag_over)
         self._bind_keys()
         self._sync_controls()
         self._refresh()
-        self._watcher = ChangeWatcher(self._root, session.detect_changes, self._on_check_result)
+        self._watcher = ChangeWatcher(self._toplevel, session.detect_changes, self._on_check_result)
         self._watcher.start()
 
     @property
@@ -70,7 +70,7 @@ class EditorScreen(tk.Frame):
     def _post(self, fn: Callable[[], None]) -> None:
         # 백그라운드 스레드 → UI 스레드 (기존 화면과 같은 after 방식, 창이 닫힌 뒤에는 무시)
         try:
-            self._root.after(0, fn)
+            self._toplevel.after(0, fn)
         except RuntimeError:
             pass
 
@@ -193,7 +193,7 @@ class EditorScreen(tk.Frame):
         self._run_btn.grid(row=0, column=1, sticky="e")
 
     def _bind_keys(self) -> None:
-        self._key_ids = [(seq, self._root.bind(seq, fn, add="+")) for seq, fn in (
+        self._key_ids = [(seq, self._toplevel.bind(seq, fn, add="+")) for seq, fn in (
             ("<Control-z>", lambda e: self._undo()),
             ("<Control-y>", lambda e: self._redo()),
             ("<Control-Z>", lambda e: self._redo()),
@@ -204,7 +204,7 @@ class EditorScreen(tk.Frame):
         self._drag.cancel()
         self._loader.shutdown()
         for seq, fid in self._key_ids:
-            self._root.unbind(seq, fid)
+            self._toplevel.unbind(seq, fid)
         super().destroy()
 
     # ─── 모델 → 화면 ───────────────────────────────────────────
@@ -507,7 +507,7 @@ class EditorScreen(tk.Frame):
 
     def _typing(self) -> bool:
         # 입력창에서 글자를 편집 중이면 앱 단위 되돌리기 단축키는 무시함
-        return isinstance(self._root.focus_get(), (tk.Entry, ttk.Entry))
+        return isinstance(self._toplevel.focus_get(), (tk.Entry, ttk.Entry))
 
     def _undo(self) -> None:
         if not self._typing() and self._session.undo():
