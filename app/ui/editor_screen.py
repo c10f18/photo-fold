@@ -26,6 +26,7 @@ from app.ui.schedule_list import ScheduleList
 from app.ui.language_button import language_button
 from app.ui.settings_bar import SettingsBar
 from app.ui.thumb_grid import ThumbGrid
+from app.ui.theme import GAP
 from app.ui.tooltip import Tooltip
 
 _SOURCE_KEYS = {DateSource.EXIF: "source_exif", DateSource.FILENAME: "source_filename", DateSource.CTIME: "source_ctime", DateSource.NONE: "source_none"}
@@ -151,7 +152,7 @@ class EditorScreen(tk.Frame):
         bar = ttk.Frame(self, padding=(10, 6, 10, 2))
         bar.grid(row=3, column=0, sticky="ew")
         self._undo_btn = icon_button(bar, "undo", t("editor_undo"), self._undo)
-        self._undo_btn.pack(side="left", padx=(0, 2))
+        self._undo_btn.pack(side="left", padx=(0, GAP))
         self._redo_btn = icon_button(bar, "redo", t("editor_redo"), self._redo)
         self._redo_btn.pack(side="left")
 
@@ -170,7 +171,7 @@ class EditorScreen(tk.Frame):
         self._preview_title.pack(side="left", padx=4)
         self._view_var = tk.StringVar(value="large")
         for mode, key in reversed(_VIEW_MODES):   # 아이콘을 눌러 바로 고름 (오른쪽부터 채워 자세히/작게/크게 순서로 보임)
-            icon_radio(head, mode, t(key), self._view_var, mode, self._on_view_mode_change).pack(side="right", padx=1)
+            icon_radio(head, mode, t(key), self._view_var, mode, self._on_view_mode_change).pack(side="right", padx=GAP // 2)
         self._view_holder = tk.Frame(parent)
         self._view_holder.grid(row=1, column=0, sticky="nsew")
         self._view_holder.rowconfigure(0, weight=1)
@@ -415,7 +416,7 @@ class EditorScreen(tk.Frame):
         for bar, items in specs:
             for name, cmd in items:
                 btn = icon_button(bar, name, t(f"editor_{'bulk' if name == 'folder_plus' else name}"), cmd)
-                btn.pack(side="left", padx=1)
+                btn.pack(side="left", padx=GAP // 2)
                 if name in self._action_btns:
                     self._action_btns[name].append(btn)
 

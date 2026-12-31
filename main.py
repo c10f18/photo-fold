@@ -14,6 +14,7 @@ from app.ui.scan_screen import ScanScreen
 from app.ui.start_screen import StartScreen
 from app.ui.progress_screen import ProgressScreen
 from app.ui.complete_screen import CompleteScreen
+from app.ui.theme import apply_theme
 import app.i18n as i18n
 
 
@@ -21,8 +22,9 @@ class AppController:
     def __init__(self) -> None:
         self.root = tk.Tk()
         self.root.title("PhotoFold")
-        self.root.geometry("1020x770")
-        self.root.minsize(1020, 770)
+        apply_theme(self.root)
+        self.root.geometry("1200x860")
+        self.root.minsize(1100, 770)
         self._set_icon()
         self.root.rowconfigure(0, weight=1)
         self.root.columnconfigure(0, weight=1)
