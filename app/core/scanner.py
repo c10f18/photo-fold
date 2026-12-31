@@ -3,7 +3,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
-from app.core.exif_reader import DateSource, ShotDate, detect_shoot_date
+from app.core.exif_reader import DATE_BASIS_SHOT, DateSource, ShotDate, detect_shoot_date
 
 
 class ScanCancelled(Exception):
@@ -63,6 +63,7 @@ def read_records(
     stamps: dict[Path, FileStamp],
     progress_cb: Callable[[int, int], None] | None = None,
     cancel: threading.Event | None = None,
+    basis: str = DATE_BASIS_SHOT,
 ) -> list[PhotoRecord]:
     # 지정한 파일들의 촬영일을 판정해 레코드 생성 (개별 오류는 판정 불가로 두고 계속 진행)
     total = len(paths)
@@ -71,7 +72,7 @@ def read_records(
         if cancel is not None and cancel.is_set():
             raise ScanCancelled()
         try:
-            own = detect_shoot_date(path)
+            own = detect_shoot_date(path, basis)
         except Exception:
             own = ShotDate(None, DateSource.NONE)
         records.append(PhotoRecord(path, own, stamps.get(path, FileStamp(0, 0))))
@@ -85,10 +86,11 @@ def scan(
     exts: frozenset[str],
     progress_cb: Callable[[int, int], None] | None = None,
     cancel: threading.Event | None = None,
+    basis: str = DATE_BASIS_SHOT,
 ) -> list[PhotoRecord]:
     # 전체 스캔: 목록 조회 후 모든 파일의 촬영일 판정. 파일은 읽기만 함
     stamps = list_files(source_dir, exts)
-    return read_records(sorted(stamps), stamps, progress_cb, cancel)
+    return read_records(sorted(stamps), stamps, progress_cb, cancel, basis)
 
 
 def diff_listing(prev: dict[Path, FileStamp], cur: dict[Path, FileStamp]) -> ScanDiff:

@@ -54,3 +54,9 @@ def test_parse_exts_rejects_bad_format() -> None:
 def test_format_exts_orders_known_then_extra() -> None:
     assert format_exts({".mp4", ".jpg", ".xyz", ".abc"}, [".xyz", ".abc"]) == ".jpg, .mp4, .xyz, .abc"
     assert parse_exts(format_exts({".png", ".cr2"})) == [".png", ".cr2"]
+
+
+def test_app_config_default_exts_follow_default_exts() -> None:
+    # 신규 설치 기본값과 [기본값 복구]가 같은 정의를 씀
+    from app.config import AppConfig
+    assert set(AppConfig().selected_exts) == DEFAULT_EXTS

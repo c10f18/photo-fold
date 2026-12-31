@@ -7,9 +7,11 @@ from tkinter import filedialog, ttk
 from typing import Callable
 from PIL import Image
 from app.config import AppConfig
-from app.core.ext_groups import ALL_EXTS, EXT_GROUPS, apply_group, format_exts, is_group_selected, parse_exts
+from app.core.exif_reader import DATE_BASIS_MODIFIED, DATE_BASIS_SHOT
+from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS, EXT_GROUPS, apply_group, format_exts, is_group_selected, parse_exts
 from app.i18n import t
 from app.ui.language_button import language_button
+from app.ui.tooltip import HoverTip
 from app.ui.theme import GAP, GAP_GROUP
 
 _ERROR_FG = "#d32f2f"
@@ -23,6 +25,7 @@ _PANEL_LINE = "#d6d6d6"
 _BG = "#f0f0f0"
 _BG_LINE = "#f0f0f0"
 _LOGO_SIZE = 225
+_TOOL_BTN_WIDTH = 11  # 고급 설정 버튼 3개의 글자 폭 (문자 수 기준)
 
 
 def _load_logo(widget: tk.Misc) -> tk.PhotoImage | None:
@@ -94,6 +97,7 @@ class StartScreen(tk.Frame):
         body.columnconfigure(1, weight=1)
         self._build_source(body)
         self._build_exts(body)
+        self._build_basis(body)
         self._build_advanced(body)
 
         foot = tk.Frame(self, highlightthickness=0)
@@ -108,13 +112,36 @@ class StartScreen(tk.Frame):
         ttk.Button(body, text=t("btn_browse"), command=self._browse).grid(row=0, column=2, pady=GAP)
 
     def _build_exts(self, body: tk.Frame) -> None:
-        tk.Label(body, text=t("start_ext_label"), anchor="w", width=9).grid(row=1, column=0, sticky="w", pady=GAP)
-        # 소스 폴더 입력칸과 같은 ttk 입력칸을 씀. 형식이 틀리면 글자를 빨갛게 하고 오류 문구를 띄움
+        tk.Label(body, text=t("start_ext_label"), anchor="w", width=9).grid(row=2, column=0, sticky="w", pady=GAP)
+        # 소스 폴더 입력칸과 같은 ttk 입력칸을 씀. 형식이 틀리면 글자를 빨갛게 하고 말풍선을 띄움
         self._ext_entry = ttk.Entry(body, textvariable=self._ext_var, width=70)
-        self._ext_entry.grid(row=1, column=1, columnspan=2, sticky="ew", pady=GAP)
-        # 형식 오류 문구 자리 (평소엔 비워 두어 높이가 변하지 않음)
-        self._error_lbl = tk.Label(body, text="", foreground=_ERROR_FG, anchor="w")
-        self._error_lbl.grid(row=2, column=1, columnspan=2, sticky="w")
+        self._ext_entry.grid(row=2, column=1, columnspan=2, sticky="ew", pady=GAP)
+        # 형식 오류는 입력칸 아래에 말풍선으로 띄워 자리를 차지하지 않음
+        self._error_tip = HoverTip(self)
+        self._ext_entry.bind("<FocusOut>", lambda e: self._error_tip.hide(), add="+")
+        self._ext_entry.bind("<FocusIn>", lambda e: self._show_ext_error(), add="+")
+        self._ext_entry.bind("<Destroy>", lambda e: self._error_tip.hide(), add="+")
+
+    def _build_basis(self, body: tk.Frame) -> None:
+        # 분류 기준: 스캔 결과가 달라지므로 스캔 전에 정함
+        tk.Label(body, text=t("start_basis_label"), anchor="w", width=9).grid(row=1, column=0, sticky="w", pady=GAP)
+        self._basis_labels = {DATE_BASIS_SHOT: t("start_basis_shot"), DATE_BASIS_MODIFIED: t("start_basis_modified")}
+        self._basis_var = tk.StringVar(value=self._config.date_basis if self._config.date_basis in self._basis_labels else DATE_BASIS_SHOT)
+        radios = tk.Frame(body)
+        radios.grid(row=1, column=1, columnspan=2, sticky="w", pady=GAP)
+        for i, (key, label) in enumerate(self._basis_labels.items()):
+            ttk.Radiobutton(radios, text=label, value=key, variable=self._basis_var).pack(side="left", padx=(0 if i == 0 else 16, 0))
+
+    def _show_ext_error(self) -> None:
+        # 형식이 틀린 채 입력칸에 포커스가 있을 때만 말풍선을 보임
+        entry = self._ext_entry
+        if parse_exts(self._ext_var.get()) is None and entry.winfo_viewable() and self.focus_get() is entry:
+            self._error_tip.show(t("start_ext_error"), entry.winfo_rootx() - 12, entry.winfo_rooty() + entry.winfo_height() - 14, "#fdecea", _ERROR_FG)
+        else:
+            self._error_tip.hide()
+
+    def _selected_basis(self) -> str:
+        return self._basis_var.get()
 
     def _build_advanced(self, body: tk.Frame) -> None:
         # 입력창 아래로 펼쳐지는 패널: 머리줄(토글 + 전체 선택/해제) + 그룹별 체크박스
@@ -127,8 +154,9 @@ class StartScreen(tk.Frame):
         self._adv_btn = tk.Button(head, text="▸ " + t("start_advanced"), relief="flat", borderwidth=0, cursor="hand2", foreground=_LINK, activeforeground=_LINK, background=_BG, activebackground=_BG, command=self._toggle_advanced, anchor="w")
         self._adv_btn.pack(side="left")
         self._adv_tools = tk.Frame(head, background=_PANEL)
-        ttk.Button(self._adv_tools, text=t("btn_ext_select_all"), style="Small.TButton", command=lambda: self._set_all(True)).pack(side="left", padx=(0, 4))
-        ttk.Button(self._adv_tools, text=t("btn_ext_clear_all"), style="Small.TButton", command=lambda: self._set_all(False)).pack(side="left")
+        ttk.Button(self._adv_tools, text=t("btn_ext_default"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=self._reset_default).pack(side="left", padx=(0, GAP))
+        ttk.Button(self._adv_tools, text=t("btn_ext_select_all"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=lambda: self._set_all(True)).pack(side="left", padx=(0, GAP))
+        ttk.Button(self._adv_tools, text=t("btn_ext_clear_all"), style="Small.TButton", width=_TOOL_BTN_WIDTH, command=lambda: self._set_all(False)).pack(side="left")
         self._adv_body = ttk.Frame(self._adv, style="Adv.TFrame")
         self._ext_vars: dict[str, tk.BooleanVar] = {}
         self._group_vars: dict[str, tk.BooleanVar] = {}
@@ -172,8 +200,8 @@ class StartScreen(tk.Frame):
         parsed = parse_exts(self._ext_var.get())
         if parsed is not None:
             self._valid_exts = parsed
-        self._error_lbl.config(text="" if parsed is not None else t("start_ext_error"))
         self._ext_entry.configure(style="TEntry" if parsed is not None else "Error.TEntry")
+        self._show_ext_error()
         if parsed is not None:
             self._set_checks(set(parsed))
         self._validate()
@@ -193,8 +221,8 @@ class StartScreen(tk.Frame):
             self._syncing = False
         self._valid_exts = parse_exts(self._ext_var.get()) or []
         self._set_checks({e for e in self._valid_exts})
-        self._error_lbl.config(text="")
         self._ext_entry.configure(style="TEntry")
+        self._show_ext_error()
         self._validate()
 
     def _keep_extra(self, selected: set[str]) -> set[str]:
@@ -205,6 +233,9 @@ class StartScreen(tk.Frame):
 
     def _on_group(self, group: str) -> None:
         self._write_text(self._keep_extra(apply_group(group, self._selected(), self._group_vars[group].get())))
+
+    def _reset_default(self) -> None:
+        self._write_text(set(DEFAULT_EXTS))
 
     def _set_all(self, checked: bool) -> None:
         self._write_text(self._keep_extra(set(ALL_EXTS)) if checked else {e for e in self._valid_exts if e not in ALL_EXTS})
@@ -224,6 +255,7 @@ class StartScreen(tk.Frame):
     def sync_config(self) -> None:
         # 화면 값을 config에 반영 (확장자는 형식이 맞을 때만)
         self._config.source_dir = self._source_var.get().strip()
+        self._config.date_basis = self._selected_basis()
         parsed = parse_exts(self._ext_var.get())
         if parsed is not None:
             self._config.selected_exts = parsed

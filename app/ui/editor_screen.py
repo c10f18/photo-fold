@@ -29,7 +29,7 @@ from app.ui.thumb_grid import ThumbGrid
 from app.ui.theme import GAP
 from app.ui.tooltip import Tooltip
 
-_SOURCE_KEYS = {DateSource.EXIF: "source_exif", DateSource.FILENAME: "source_filename", DateSource.CTIME: "source_ctime", DateSource.NONE: "source_none"}
+_SOURCE_KEYS = {DateSource.EXIF: "source_exif", DateSource.FILENAME: "source_filename", DateSource.CTIME: "source_ctime", DateSource.MTIME: "source_mtime", DateSource.NONE: "source_none"}
 _INFO_BG = "#e8f1ff"
 _LINK_FG = "#0b5cad"
 _HELP_URL = "https://support.google.com/calendar/answer/37111?hl={lang}"

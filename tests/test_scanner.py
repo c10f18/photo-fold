@@ -3,6 +3,7 @@ import threading
 import datetime
 import pytest
 from pathlib import Path
+from PIL import Image
 from app.core.exif_reader import DateSource, ShotDate
 from app.core.scanner import (
     FileStamp, PhotoRecord, ScanCancelled, diff_listing, list_files, read_records, scan,
@@ -97,3 +98,12 @@ def test_list_files_detects_modification(tmp_path: Path) -> None:
     f.write_bytes(b"22")
     os.utime(f, ns=(f.stat().st_atime_ns, f.stat().st_mtime_ns + 5_000_000_000))
     assert diff_listing(first, list_files(tmp_path, EXTS)).modified == [f]
+
+
+def test_modified_basis_places_every_file_by_mtime(tmp_path: Path) -> None:
+    f = tmp_path / "20260115_a.jpg"
+    Image.new("RGB", (4, 4)).save(f)
+    stamp = datetime.datetime(2026, 3, 9, 12, 0).timestamp()
+    os.utime(f, (stamp, stamp))
+    rec = scan(tmp_path, EXTS, basis="modified")[0]
+    assert rec.own == ShotDate(datetime.date(2026, 3, 9), DateSource.MTIME)

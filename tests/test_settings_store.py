@@ -156,3 +156,12 @@ def test_extension_outside_known_list_is_restored(tmp_path: Path) -> None:
     restored = AppConfig()
     load_settings(path, restored)
     assert restored.selected_exts == [".jpg", ".xyz"]
+
+
+def test_date_basis_is_restored_and_invalid_value_is_ignored() -> None:
+    cfg = AppConfig()
+    apply_settings(cfg, {"date_basis": "modified"})
+    assert cfg.date_basis == "modified"
+    apply_settings(cfg, {"date_basis": "weird"})
+    assert cfg.date_basis == "modified"
+    assert AppConfig().date_basis == "shot"

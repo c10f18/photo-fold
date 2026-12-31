@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from app.core.ext_groups import ALL_EXTS, DEFAULT_EXTS
 
 
 @dataclass
@@ -22,6 +23,7 @@ class AppConfig:
     date_fmt_l2: str = ""
     date_fmt_l3: str = ""
     keep_empty_folders: bool = False
-    selected_exts: list[str] = field(default_factory=lambda: [".jpg", ".jpeg", ".png", ".mp4"])
+    selected_exts: list[str] = field(default_factory=lambda: [e for e in ALL_EXTS if e in DEFAULT_EXTS])
+    date_basis: str = "shot"
     language: str = "ko"
     folder_entries: list[FolderEntry] = field(default_factory=list)

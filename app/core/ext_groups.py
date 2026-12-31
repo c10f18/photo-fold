@@ -9,7 +9,7 @@ EXT_GROUPS: dict[str, list[str]] = {
 }
 
 ALL_EXTS: list[str] = [ext for exts in EXT_GROUPS.values() for ext in exts]
-DEFAULT_EXTS: set[str] = {".jpg", ".jpeg", ".png", ".mp4"}
+DEFAULT_EXTS: set[str] = {".jpg", ".jpeg", ".png", ".heic", ".mp4", ".mov"}
 
 
 def is_group_selected(group: str, selected: set[str]) -> bool:

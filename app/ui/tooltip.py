@@ -32,13 +32,13 @@ class HoverTip:
         self._tip: tk.Toplevel | None = None
         self._label: tk.Label | None = None
 
-    def show(self, text: str, x_root: int, y_root: int, background: str = "#ffffe0") -> None:
+    def show(self, text: str, x_root: int, y_root: int, background: str = "#ffffe0", foreground: str = "black") -> None:
         if self._tip is None or self._label is None:
             self._tip = tk.Toplevel(self._master)
             self._tip.wm_overrideredirect(True)
             self._label = tk.Label(self._tip, relief="solid", borderwidth=1, wraplength=320, justify="left")
             self._label.pack()
-        self._label.config(text=text, background=background)
+        self._label.config(text=text, background=background, foreground=foreground)
         self._tip.wm_geometry(f"+{x_root + 12}+{y_root + 16}")
 
     def hide(self) -> None:
