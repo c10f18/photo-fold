@@ -33,7 +33,7 @@ class FolderTree(ttk.Frame):
         self.title.pack(side="left", padx=4)
         self.toolbar = tk.Frame(head)   # 추가/편집/복제/삭제 버튼은 화면(EditorScreen)이 채움
         self.toolbar.pack(side="right")
-        self.tree = ttk.Treeview(self, show="tree", selectmode="browse")
+        self.tree = ttk.Treeview(self, show="tree", selectmode="extended")
         scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.grid(row=1, column=0, sticky="nsew")
@@ -141,15 +141,16 @@ class FolderTree(ttk.Frame):
         else:
             self._tip.hide()
 
-    def refresh(self, root: FolderNode, new_paths: set[Path], selected_id: str | None) -> None:
+    def refresh(self, root: FolderNode, new_paths: set[Path], selected_ids: list[str]) -> None:
         self._over = ""
         self._end_rename(commit=False)
         self.tree.delete(*self.tree.get_children())
         self._nodes.clear()
         for child in root.children:
             self._insert("", child, new_paths)
-        if selected_id and self.tree.exists(selected_id):
-            self.tree.selection_set(selected_id)
+        keep = [i for i in selected_ids if self.tree.exists(i)]
+        if keep:
+            self.tree.selection_set(keep)
 
     def _insert(self, parent: str, node: FolderNode, new_paths: set[Path]) -> None:
         photos = node.all_photos()
@@ -166,11 +167,13 @@ class FolderTree(ttk.Frame):
         for child in node.children:
             self._insert(node.id, child, new_paths)
 
-    def select(self, folder_id: str) -> None:
-        # 일정 목록 쪽 선택을 따라가기
-        if self.tree.exists(folder_id):
-            self.tree.selection_set(folder_id)
-            self.tree.see(folder_id)
+    def select(self, folder_ids: list[str]) -> None:
+        # 일정 목록 쪽 선택을 따라가기 (여러 개 가능)
+        keep = [i for i in folder_ids if self.tree.exists(i)]
+        if set(keep) != set(self.tree.selection()):
+            self.tree.selection_set(keep)
+        if keep:
+            self.tree.see(keep[0])
 
     def expand(self, folder_id: str) -> None:
         # 드래그 중 자동 펼침. 다시 그려도 펼친 상태를 유지하도록 접힘 목록에서 뺌
@@ -190,14 +193,13 @@ class FolderTree(ttk.Frame):
             self.tree.item(target, tags=tuple(self.tree.item(target, "tags")) + ("dragover",))
         self._over = target
 
-    def selected_id(self) -> str | None:
-        sel = self.tree.selection()
-        return sel[0] if sel else None
+    def selected_ids(self) -> list[str]:
+        return list(self.tree.selection())
 
     def node(self, folder_id: str) -> FolderNode | None:
         return self._nodes.get(folder_id)
 
     def _on_tree_select(self, event: tk.Event) -> None:  # type: ignore[type-arg]
-        fid = self.selected_id()
-        if fid:
-            self._on_select(fid)
+        ids = self.selected_ids()
+        if ids:
+            self._on_select(ids)
