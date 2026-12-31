@@ -76,3 +76,29 @@ def test_video_uses_container_metadata_before_filename(tmp_path: Path) -> None:
     f.write_bytes(struct.pack(">I4s", 8 + len(mvhd), b"moov") + mvhd)
     result = detect_shoot_date(f)
     assert result == ShotDate(utc.astimezone().date(), DateSource.EXIF)
+
+
+_XMP = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreateDate="2026-11-20T15:28:00.472+09:00" xmp:ModifyDate="2026-11-22T10:00:00+09:00"/></rdf:RDF></x:xmpmeta>'
+
+
+def _jpeg_with(path: Path, xmp: str | None = None, exif_modified: str | None = None) -> Path:
+    exif = Image.Exif()
+    if exif_modified:
+        exif[0x0132] = exif_modified
+    kwargs: dict = {"exif": exif.tobytes()}
+    if xmp:
+        kwargs["xmp"] = xmp.encode("utf-8")
+    Image.new("RGB", (4, 4)).save(path, **kwargs)
+    return path
+
+
+def test_xmp_create_date_is_read_when_exif_dates_are_missing(tmp_path: Path) -> None:
+    f = _jpeg_with(tmp_path / "a.jpg", xmp=_XMP)
+    assert detect_shoot_date(f) == ShotDate(datetime.date(2026, 11, 20), DateSource.EXIF)
+
+
+def test_xmp_create_date_wins_over_exif_modify_time(tmp_path: Path) -> None:
+    # 편집으로 바뀐 EXIF DateTime(수정 시각)보다 XMP 생성일을 먼저 믿음
+    f = _jpeg_with(tmp_path / "a.jpg", xmp=_XMP, exif_modified="2026:11:22 10:00:00")
+    assert detect_shoot_date(f).date == datetime.date(2026, 11, 20)
+

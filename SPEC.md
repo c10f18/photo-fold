@@ -490,13 +490,14 @@ photofold/
 
 1. `DateTimeOriginal` (EXIF 0x9003, Exif 하위 IFD 0x8769)
 2. `DateTimeDigitized` (EXIF 0x9004)
-3. `DateTime` (EXIF 0x0132)
-4. EXIF가 없는 **영상**은 컨테이너 메타데이터의 생성 시각을 사용 (아래 "영상 메타데이터")
-5. 위가 모두 없으면 파일명에서 날짜 패턴 파싱 시도 (`YYYYMMDD`, `YYYY-MM-DD` 등)
-6. 파일명 파싱도 실패 시 **파일 생성일** (`st_ctime`)을 **추정 날짜**로 사용
-7. `st_ctime` 조회 실패 시 날짜 없음
+3. XMP 생성일 (`photoshop:DateCreated`, `xmp:CreateDate`의 날짜 부분. 편집 앱이 EXIF를 지워도 남는 경우가 있음)
+4. `DateTime` (EXIF 0x0132, 편집하면 저장 시각으로 바뀜)
+5. EXIF가 없는 **영상**은 컨테이너 메타데이터의 생성 시각을 사용 (아래 "영상 메타데이터")
+6. 위가 모두 없으면 파일명에서 날짜 패턴 파싱 시도 (`YYYYMMDD`, `YYYY-MM-DD` 등)
+7. 파일명 파싱도 실패 시 **파일 생성일** (`st_ctime`)을 **추정 날짜**로 사용
+8. `st_ctime` 조회 실패 시 날짜 없음
 
-촬영일 판정 결과는 `(날짜, 출처)`이며 출처는 `exif`(1~4번, 영상 메타데이터 포함) / `filename`(5번) / `ctime`(6번) / `none`(7번) 중 하나임.
+촬영일 판정 결과는 `(날짜, 출처)`이며 출처는 `exif`(1~5번, XMP·영상 메타데이터 포함) / `filename`(6번) / `ctime`(7번) / `none`(8번) 중 하나임.
 
 #### EXIF 읽기 방식
 

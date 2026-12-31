@@ -22,6 +22,9 @@ _EXIF_IFD_POINTER = 0x8769
 _SUB_IFD_DATE_TAGS: tuple[int, ...] = (0x9003, 0x9004)
 _BASE_DATE_TAG = 0x0132
 
+# XMP 촬영 시각 (편집 앱이 EXIF를 지워도 남는 경우가 있음). 속성/요소 두 형태 모두 읽음
+_XMP_DATE = re.compile(r"(?:photoshop:DateCreated|xmp:CreateDate)\s*(?:=\s*[\"']|>)\s*(\d{4})-(\d{2})-(\d{2})")
+
 _DATE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"(\d{4})(\d{2})(\d{2})"),
     re.compile(r"(\d{4})[_\-](\d{2})[_\-](\d{2})"),
@@ -29,7 +32,7 @@ _DATE_PATTERNS: list[re.Pattern[str]] = [
 
 
 class DateSource(str, Enum):
-    # exif: EXIF/영상 메타데이터, filename: 파일명, ctime: 파일 생성일(추정), none: 판정 불가
+    # exif: EXIF/XMP/영상 메타데이터, filename: 파일명, ctime: 파일 생성일(추정), none: 판정 불가
     EXIF = "exif"
     FILENAME = "filename"
     CTIME = "ctime"
@@ -62,29 +65,49 @@ def _parse_from_filename(name: str) -> datetime.date | None:
     return None
 
 
-def _read_exif_date(file_path: Path) -> datetime.date | None:
-    # getexif()로 읽어 DateTimeOriginal → DateTimeDigitized → DateTime 순으로 확인
+def _parse_xmp_date(img: Image.Image) -> datetime.date | None:
+    # JPEG는 "xmp", PNG는 "XML:com.adobe.xmp" 키에 XMP 패킷이 들어 있음
+    raw = img.info.get("xmp") or img.info.get("XML:com.adobe.xmp")
+    if not raw:
+        return None
+    text = raw.decode("utf-8", errors="ignore") if isinstance(raw, bytes) else str(raw)
+    m = _XMP_DATE.search(text)
+    if not m:
+        return None
     try:
-        with Image.open(file_path) as img:
-            exif = img.getexif()
-            if not exif:
-                return None
-            candidates: list[object] = []
-            sub_ifd = exif.get_ifd(_EXIF_IFD_POINTER)
-            candidates.extend(sub_ifd.get(tag) for tag in _SUB_IFD_DATE_TAGS)
-            candidates.append(exif.get(_BASE_DATE_TAG))
-            for val in candidates:
-                if val:
-                    d = _parse_exif_date(str(val))
-                    if d:
-                        return d
-    except Exception:
-        pass
+        return datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def _first_exif_date(values: list[object]) -> datetime.date | None:
+    for val in values:
+        if val:
+            d = _parse_exif_date(str(val))
+            if d:
+                return d
     return None
 
 
+def _read_exif_date(file_path: Path) -> datetime.date | None:
+    # DateTimeOriginal → DateTimeDigitized → XMP 생성일 → DateTime(수정 시각) 순으로 확인
+    try:
+        with Image.open(file_path) as img:
+            exif = img.getexif()
+            sub_ifd = exif.get_ifd(_EXIF_IFD_POINTER) if exif else {}
+            d = _first_exif_date([sub_ifd.get(tag) for tag in _SUB_IFD_DATE_TAGS])
+            if d:
+                return d
+            d = _parse_xmp_date(img)
+            if d:
+                return d
+            return _first_exif_date([exif.get(_BASE_DATE_TAG)]) if exif else None
+    except Exception:
+        return None
+
+
 def detect_shoot_date(file_path: Path) -> ShotDate:
-    # 1순위: EXIF (영상은 컨테이너 메타데이터)
+    # 1순위: EXIF/XMP (영상은 컨테이너 메타데이터)
     if file_path.suffix.lower() in MP4_EXTS:
         d = read_mp4_creation_date(file_path)
     else:
